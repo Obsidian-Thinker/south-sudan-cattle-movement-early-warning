@@ -18,6 +18,7 @@ A research-focused demonstration of using satellite remote sensing and Google Ea
 - [Datasets Used](#datasets-used)
 - [How to Use This Model](#how-to-use-this-model)
 - [Repository Structure](#repository-structure)
+- [Validation Status](#validation-status)
 - [Limitations](#limitations)
 - [Ethics and Responsible Use](#ethics-and-responsible-use)
 - [Contributing](#contributing)
@@ -93,11 +94,14 @@ This model leverages multiple free, publicly available satellite datasets:
 |---------|---------|------------|----------|
 | **CHIRPS** | Precipitation & drought monitoring | 5.5 km, daily | UC Santa Barbara |
 | **JRC Global Surface Water** | Surface water extent & change | 30 m | European Commission JRC |
-| **MODIS NDVI/EVI** | Vegetation health & grazing quality | 1 km, 16-day | NASA |
-| **WorldPop** | Population density context | 100 m | WorldPop Project |
-| **ACLED** | Conflict event validation (not input) | Event-level | ACLED |
+| **MODIS NDVI** | Vegetation health & grazing quality | 250 m product, composited here | NASA |
+| **Sentinel-1** | Radar water proxy | 10 m source, summarized here | ESA/Copernicus |
+| **SRTM** | Slope and terrain | 30 m | USGS/NASA |
+| **ESA WorldCover** | Habitat suitability | 10 m | ESA |
+| **WorldPop** | Population-pressure context | 100 m | WorldPop Project |
+| **ACLED or another vetted event table** | Historical conflict context and validation | Event-level | Data provider |
 
-**All datasets are accessible through Google Earth Engine** without downloading terabytes of satellite imagery. See [docs/data_sources.md](docs/data_sources.md) for detailed information on each dataset, access procedures, and data characteristics.
+All environmental datasets are accessed through Google Earth Engine. Conflict data is not downloaded by the script: it must be imported as a normalized private GEE Asset, or the script can be run with clearly labeled synthetic demonstration points. See [docs/data_sources.md](docs/data_sources.md) and [docs/deployment.md](docs/deployment.md).
 
 ---
 
@@ -105,17 +109,15 @@ This model leverages multiple free, publicly available satellite datasets:
 
 ### Prerequisites
 
-1. **Google Earth Engine Access**: Sign up for a free account at [https://earthengine.google.com](https://earthengine.google.com)
-   - Academic/research accounts are typically approved quickly
-   - NGO/humanitarian organization accounts also available
+1. **Google Earth Engine access**: Sign up at [earthengine.google.com](https://earthengine.google.com) and confirm that the Code Editor can access the public datasets listed above.
 
 2. **Basic JavaScript Knowledge**: GEE uses JavaScript for scripting (basic familiarity helpful but not required)
 
-3. **Understanding of the Context**: Read the [methodology](docs/methodology.md) and [limitations](docs/limitations.md) documents before running the model
+3. **Context and safety review**: Read [ethics.md](docs/ethics.md), [limitations.md](docs/limitations.md), and [validation.md](docs/validation.md) before running or sharing outputs.
 
 ### Running the Model
 
-**Option 1: Quick Start (Recommended)**
+**Option 1: Demonstration run**
 
 1. Open the [Google Earth Engine Code Editor](https://code.earthengine.google.com)
 
@@ -123,31 +125,24 @@ This model leverages multiple free, publicly available satellite datasets:
 
 3. Paste into the Code Editor
 
-4. Review the configuration section (lines 20-30) and adjust:
-   - Study area coordinates (default: Northwestern South Sudan)
-   - Time period for analysis
-   - Visualization parameters
+4. Review the configuration section at the top of the script. At minimum, set `ANALYSIS_DATE` to a completed date in the past.
 
-5. Uncomment the data loading sections (currently marked as placeholders)
+5. The default `CONFLICT_DATA_MODE = 'asset'` requires your imported conflict asset. For a code-only pipeline check, explicitly set it to `'synthetic_demo'`; the Console will warn and those outputs must not be treated as evidence.
 
-6. Click **Run** to execute the script
+6. Click **Run**, inspect the Console for empty-collection errors, and review the generated Tasks before starting exports.
 
-7. View results in the **Map** panel:
-   - Water Scarcity Index
-   - Vegetation Stress Index
-   - Convergence Zones
-   - Combined Movement Risk Map
+7. Use the Map panel to inspect the environmental indicators, conflict-context layer, composite index, change detection, and priority classes.
 
-8. (Optional) Export results to Google Drive or Google Cloud Storage using the export functions
+8. Start exports only for an approved research or humanitarian workflow. Public-facing products should be aggregated and spatially coarsened as described in [docs/ethics.md](docs/ethics.md).
 
-**Option 2: Modify for Your Use Case**
+**Option 2: Run with an imported conflict asset**
 
-- Adjust the study area to focus on specific regions
-- Modify weights in the risk calculation based on local knowledge
-- Integrate additional datasets (soil moisture, temperature, etc.)
-- Change temporal resolution (weekly, monthly, seasonal)
+1. Obtain conflict data under an appropriate agreement; do not put API keys or restricted source files in this repository.
+2. Normalize it to the schema in [docs/deployment.md](docs/deployment.md) and import it into your private GEE Assets.
+3. Set `CONFLICT_DATA_MODE = 'asset'` and replace `CONFLICT_ASSET_ID` with the imported asset ID.
+4. Run a historical, out-of-sample validation before interpreting the conflict-context layer as a predictor.
 
-**Note**: The provided script includes extensive comments and placeholder code to guide implementation. It is a **template/demonstration**, not a fully functional model out-of-the-box. You will need to uncomment and potentially modify the data processing sections based on your specific needs.
+The script is functional in the GEE Code Editor, but it is a research demonstration—not a deployed service. It does not call the ACLED API, schedule jobs, send alerts, or provide an operational dashboard.
 
 ---
 
@@ -159,17 +154,39 @@ south-sudan-cattle-movement-early-warning/
 ├── README.md                          # This file - main documentation
 ├── LICENSE                            # MIT License
 │
-├── gee/                               # Google Earth Engine Scripts
-│   └── cattle_movement_risk_model.js  # Main GEE model script (commented template)
+├── gee/
+│   └── cattle_movement_risk_model.js  # Main GEE research model
+├── validate_model.py                  # Guarded validation/diagnostics script
+├── requirements.txt                   # Python validation dependencies
+├── tests/                             # Dependency-free repository checks
+├── validation_dataset_full.csv        # Incomplete provisional export; not benchmark evidence
+├── validation_run.log                 # Historical run log; do not treat as current results
 │
-└── docs/                              # Detailed Documentation
-    ├── methodology.md                 # Detailed methodology, formulas, approach
-    ├── data_sources.md                # Complete guide to datasets and access
-    ├── limitations.md                 # Model limitations and uncertainties
-    └── ethics.md                      # Ethics and responsible use guidelines
+└── docs/
+    ├── architecture.md                # Processing flow and component boundaries
+    ├── data_dictionary.md             # Output layers, units, ranges, sensitivity
+    ├── data_sources.md                # Dataset provenance and access
+    ├── deployment.md                  # GEE setup and conflict-asset schema
+    ├── ethics.md                      # Responsible-use and governance guidance
+    ├── limitations.md                 # Failure modes and uncertainty
+    ├── methodology.md                 # Methods and equations
+    └── validation.md                  # Reproducible validation protocol and status
 ```
 
 ---
+
+## Validation Status
+
+The checked-in CSV is not a valid performance benchmark yet. It contains 532 rows, but EWI is missing for 411 rows and all conflict-positive rows in the current export lack EWI. The previous validator filled those values with an unweighted mean and reported an overstated AUC; that behavior has been removed.
+
+Run the validator only after exporting a complete dataset with an EWI value for every labeled sample:
+
+```bash
+python3 -m pip install -r requirements.txt
+python3 validate_model.py --input validation_dataset_full.csv
+```
+
+The default command now fails on incomplete data instead of silently imputing scores. The historical `validation_run.log` and image files are retained as provenance of an earlier run, not as claims that the current model is validated. See [docs/validation.md](docs/validation.md) for the required temporal split, leakage checks, uncertainty reporting, and acceptance criteria.
 
 ## Limitations
 
@@ -264,6 +281,9 @@ Potential enhancements for operational implementation:
 - [ ] Develop mobile/SMS-based two-way information system with communities
 - [ ] Create separate wet season model focusing on flooding dynamics
 - [ ] Implement uncertainty quantification framework
+- [ ] Replace demonstration conflict points with a vetted, normalized event asset
+- [ ] Re-export complete, time-indexed validation data and run out-of-sample tests
+- [ ] Add forecast rainfall and flood/access indicators for prospective use
 - [ ] Build partnerships with local peace committees and NGOs
 - [ ] Develop governance structure with ethics oversight and community representation
 

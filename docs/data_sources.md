@@ -75,9 +75,7 @@ This document provides detailed information about all datasets used in the cattl
 
 **Access**:
 - Google Earth Engine: 
-  - `MODIS/006/MOD13A2` (Terra, 16-day)
-  - `MODIS/006/MYD13A2` (Aqua, 16-day)
-  - `MODIS/006/MOD13Q1` (Terra, 250m resolution)
+  - `MODIS/061/MOD13Q1` (Terra, 16-day, 250m source product; used by the script)
 - Direct download: https://lpdaac.usgs.gov/
 - Free but requires NASA Earthdata login
 
@@ -96,8 +94,11 @@ This document provides detailed information about all datasets used in the cattl
 - Calculate vegetation anomalies
 - Identify areas of vegetation stress
 
+The script selects the `NDVI` band from `MODIS/061/MOD13Q1`; it does not use
+EVI or the older `006` collection IDs listed in some legacy examples.
+
 **Citation**:
-> Didan, K. (2015). MOD13A2 MODIS/Terra Vegetation Indices 16-Day L3 Global 1km SIN Grid V006. NASA EOSDIS LP DAAC. doi:10.5067/MODIS/MOD13A2.006
+> Didan, K. (2015). MOD13Q1 MODIS/Terra Vegetation Indices 16-Day L3 Global 250m SIN Grid. NASA EOSDIS LP DAAC. Cite the collection version used in the GEE run.
 
 ---
 
@@ -182,9 +183,10 @@ This document provides detailed information about all datasets used in the cattl
 
 **Access**:
 - Website: https://acleddata.com/
-- Free tier: Recent data accessible without registration
-- Full access: Free registration for academic/humanitarian use
-- API available for programmatic access
+- Access terms and availability depend on the user's account and intended use.
+- This repository does not call the ACLED API and does not include ACLED data.
+- Users must import an approved, normalized event table into a private GEE
+  Asset; see [deployment.md](deployment.md).
 
 **Characteristics**:
 - Temporal Coverage: Varies by country; South Sudan from 2011-present
@@ -193,10 +195,10 @@ This document provides detailed information about all datasets used in the cattl
 - Event Types: Battles, violence against civilians, protests, explosions, etc.
 
 **Use in Model**:
-- Validation data (not input data)
-- Identify historical resource-related conflicts
-- Filter events: search for "cattle," "water," "grazing," "pastoral" in event notes
-- Assess model accuracy by comparing predictions to actual conflict timing/location
+- Optional historical conflict-context input after normalization
+- Independent validation labels only when separated from the feature lookback
+- Event type and notes should be filtered using a documented protocol; keyword
+  matching alone is not a reliable ground-truth definition
 
 **Citation**:
 > Raleigh, C., Linke, A., Hegre, H., & Karlsen, J. (2010). Introducing ACLED: An Armed Conflict Location and Event Dataset. *Journal of Peace Research*, 47(5), 651-660.
@@ -248,7 +250,7 @@ This document provides detailed information about all datasets used in the cattl
 | SMAP Soil Moisture | Optional | Free | 1-3 days |
 | WorldPop | No | Free | Annual |
 | FAO Livestock | No | Free | Static (2010) |
-| ACLED | Registration for full access | Free (academic) | Real-time |
+| ACLED | Account / data-use terms vary | Check provider terms | Provider-dependent |
 | Admin Boundaries | No | Free | As updated |
 
 ---

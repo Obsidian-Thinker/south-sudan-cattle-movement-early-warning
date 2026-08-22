@@ -54,15 +54,22 @@ This approach is grounded in:
   - Spatial resolution: 9-36 km
 
 **Processing Steps**:
-1. Calculate precipitation anomaly relative to long-term (30-year) mean
-2. Identify surface water body extent and change over time
-3. Create composite water availability index
-4. Normalize to 0-1 scale (0 = extreme scarcity, 1 = abundant water)
+1. Sum CHIRPS rainfall over the current 30-day and previous 30-day windows
+2. Convert JRC water occurrence, Sentinel-1 radar, and recent rainfall into a
+   water-availability proxy
+3. Normalize the proxy to 0-1 (0 = less available signal, 1 = more available
+   signal)
 
-**Formula**:
+The implemented availability proxy is:
+
 ```
-Water_Scarcity_Index = 1 - ((Precip_Anomaly_Normalized + Surface_Water_Normalized) / 2)
+Water_Score = 0.60 × Water_Proximity
+            + 0.30 × Sentinel1_Water_Proxy
+            + 0.10 × Recent_Rainfall_Normalized
 ```
+
+This is an environmental indicator, not a direct measurement of livestock
+water access.
 
 ### 2. Vegetation Stress Index
 
@@ -79,25 +86,23 @@ Water_Scarcity_Index = 1 - ((Precip_Anomaly_Normalized + Surface_Water_Normalize
   - Less affected by atmospheric conditions
 
 **Processing Steps**:
-1. Calculate mean NDVI for the period of interest
-2. Compare against long-term average (baseline) for same season
-3. Compute NDVI anomaly
-4. Convert to stress index (higher stress = lower NDVI)
+1. Calculate a median MODIS NDVI composite for the current window
+2. Compare it with a same-period baseline from approximately one year earlier
+3. Compute an anomaly-adjusted forage score
+4. Use the inverse of water and forage scores later as the resource-stress
+   indicator
 
-**Formula**:
-```
-Vegetation_Stress = 1 - (Current_NDVI / Long_Term_Mean_NDVI)
-```
+The implementation uses an anomaly-adjusted forage score rather than treating
+the score as a calibrated vegetation-stress probability.
 
 ### 3. Convergence Zone Identification
 
 **Purpose**: Identify areas that will attract converging herds due to relative resource availability
 
 **Processing Logic**:
-1. Combine water and vegetation indices to create "resource availability" map
-2. Apply focal statistics (local maximum within 5-10 km radius)
-3. Identify areas that are relatively better off compared to surroundings
-4. These become predicted congregation points
+1. Combine water, forage, habitat, slope, and rainfall/resource-change signals
+2. Apply exclusion masks for dense population and persistent water pixels
+3. Retain the resulting relative suitability surface as the convergence proxy
 
 **Rationale**: 
 In widespread scarcity, pastoralists move toward areas with *relatively* better conditions, not just objectively good conditions. This creates predictable convergence patterns.
@@ -108,51 +113,84 @@ In widespread scarcity, pastoralists move toward areas with *relatively* better 
 
 **Weighted Formula (seasonal)**:
 
-The model applies season-dependent weights to five sub-scores:
+The current implementation uses five environmental sub-scores:
 
-| Factor            | Dry-season weight | Wet-season weight |
-|-------------------|:-----------------:|:-----------------:|
-| Water availability| 0.45              | 0.25              |
-| Forage quality    | 0.25              | 0.40              |
-| Habitat suitability| 0.15             | 0.15              |
-| Slope             | 0.10              | 0.10              |
-| Human influence   | 0.05              | 0.05              |
+| Factor            | Current weight |
+|-------------------|:--------------:|
+| Water availability| 0.45 |
+| Forage quality    | 0.25 |
+| Habitat suitability| 0.15 |
+| Slope             | 0.10 |
+| Rainfall/resource-change index | 0.05 |
 
 ```
 Cattle_Likelihood = (Water_Score × W_water) +
                     (Forage_Score × W_forage) +
                     (Habitat_Score × 0.15) +
                     (Slope_Score × 0.10) +
-                    (Human_Score × 0.05)
+                    (Rainfall_Resource_Change × 0.05)
 ```
 
 **Weights Rationale**:
 - Water is critical in South Sudan's semi-arid context, especially during the dry season
 - Vegetation/grazing quality is equally important, and dominates during the wet season
 - Habitat type and slope provide structural suitability constraints
-- Human influence (population density) has a small negative weight in high-density areas
+- Rainfall/resource change adds a small temporal signal to the spatial resource
+  suitability surface
 
-Note: These weights should be calibrated using historical movement data and conflict event locations.
+These weights are hand-set hypotheses and have not been calibrated using
+historical cattle movement observations. The current script also computes
+population context as part of access constraints, rather than as a direct
+cattle-convergence term.
+
+### Conflict context and Early Warning Index
+
+When an approved event asset is configured, each event is buffered by
+`CONFLICT_BUFFER_KM` and assigned a recency weight
+`1 / (1 + days_since_event × CONFLICT_TIME_DECAY_RATE)`. The maximum buffered
+weight is rasterized as proximity; event counts are capped at
+`CONFLICT_FREQUENCY_CAP` and normalized. Conflict context is then:
+
+```
+Conflict_Risk = 0.60 × Proximity + 0.40 × Frequency
+```
+
+The composite indicator is:
+
+```
+EWI = 0.35 × Cattle_Convergence
+    + 0.35 × Conflict_Risk
+    + 0.20 × Resource_Stress
+    + 0.10 × Access_Constraints
+```
+
+These are relative indicators, not probabilities. In particular, a conflict
+event used to construct the historical context feature must not also be used as
+the future outcome label in validation.
 
 ### 5. Classification into Risk Classes
 
-The continuous likelihood surface (0–1) is converted into four discrete risk classes using a deterministic additive threshold approach:
+The current script uses a separate four-class priority rule based on cattle
+convergence and conflict context:
 
-| Class | Label        | Likelihood range          |
-|:-----:|:-------------|:--------------------------|
-| 0     | Excluded     | likelihood = 0 (masked)   |
-| 1     | Low          | 0 < likelihood < 0.3     |
-| 2     | Medium-Low   | 0.3 ≤ likelihood < 0.5   |
-| 3     | Medium-High  | 0.5 ≤ likelihood < 0.7   |
-| 4     | High         | likelihood ≥ 0.7         |
+| Class | Label | Rule |
+|:-----:|:------|:-----|
+| 0 | Excluded | Both convergence and conflict context are zero |
+| 1 | Critical | Convergence > 0.7 **and** conflict risk > 0.6 |
+| 2 | High alert | Convergence > 0.6 **or** conflict risk > 0.7, excluding class 1 |
+| 3 | Watch | Convergence > 0.4 **and** conflict risk > 0.4, excluding classes 1–2 |
+| 4 | Stable | Remaining modeled pixels |
 
-The implementation uses additive Boolean gates to guarantee that every pixel falls into exactly one class with no gaps or overlaps:
+The implementation starts from class 4 and applies ordered Boolean rules to
+guarantee that every modeled pixel falls into exactly one class:
 
 ```
-class = gt(0) + gte(0.3) + gte(0.5) + gte(0.7)
+priority = 4
+priority.where(watch, 3).where(high_alert, 2).where(critical, 1)
 ```
 
-This is encapsulated in a reusable `classifyLikelihood()` function in the GEE script.
+The implementation applies ordered `.where()` rules so the classes are
+mutually exclusive. These thresholds are not calibrated probabilities.
 
 ## Spatial and Temporal Scope
 
@@ -177,9 +215,9 @@ This is encapsulated in a reusable `classifyLikelihood()` function in the GEE sc
 
 ### Ground Truth Data Sources
 
-1. **Conflict Event Data**: ACLED (Armed Conflict Location & Event Data)
-   - Filter for pastoral/resource-related conflicts
-   - Spatial-temporal correlation with risk predictions
+1. **Conflict Event Data**: ACLED or another documented event source
+   - Import a normalized, access-controlled asset for model context
+   - Use future events as labels, separate from the historical lookback used as a feature
 
 2. **Mobile Phone Survey Data**: 
    - IOM Displacement Tracking Matrix (DTM)
@@ -196,6 +234,9 @@ This is encapsulated in a reusable `classifyLikelihood()` function in the GEE sc
 - **Temporal Accuracy**: How many days/weeks before conflict events do risk indicators appear?
 - **False Positive Rate**: Areas flagged as high-risk with no subsequent conflict
 - **False Negative Rate**: Conflict events in areas not flagged as high-risk
+
+The full leakage-safe protocol, including temporal holdouts and bootstrap
+uncertainty, is specified in [validation.md](validation.md).
 
 ## Model Limitations and Uncertainties
 

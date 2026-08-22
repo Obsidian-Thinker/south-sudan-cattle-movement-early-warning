@@ -1,29 +1,58 @@
 // ============================================================================
-// SOUTH SUDAN CATTLE CONVERGENCE & CONFLICT EARLY WARNING SYSTEM - ENHANCED
-// Integrates conflict risk, resource stress, and temporal forecasting
+// SOUTH SUDAN CATTLE CONVERGENCE & CONFLICT EARLY WARNING SYSTEM
+// Research demonstration: environmental stress and conflict-context indicators
 // ============================================================================
 
 // === CONFIGURATION PARAMETERS ===
-// Core analysis parameters
-var region = ee.Geometry.Rectangle([23.5, 3.5, 35.5, 12.5]); // Full South Sudan
-var end = ee.Date('2024-10-01');
-var start = end.advance(-90, 'day');
-var lookbackPeriod = end.advance(-30, 'day'); // For change detection
+// Edit these values before each run. The rectangle is a study-area bounding box,
+// not an authoritative national boundary and includes some border areas.
+var ANALYSIS_DATE = '2024-10-01';
+var ANALYSIS_WINDOW_DAYS = 90;
+var LOOKBACK_DAYS = 30;
+var region = ee.Geometry.Rectangle([23.5, 3.5, 35.5, 12.5]);
 
-// NEW: Conflict risk parameters
+// Conflict data must be imported into the user's GEE Assets. GEE scripts should
+// not contain API credentials. Use 'asset' only after importing a vetted,
+// schema-normalized event table; 'synthetic_demo' is for code demonstrations.
+var CONFLICT_DATA_MODE = 'asset'; // 'asset' or explicitly 'synthetic_demo'
+var CONFLICT_ASSET_ID = 'users/your_username/acled_south_sudan_normalized';
+
+// Validate browser-side configuration before constructing server-side objects.
+var analysisDateMillis = Date.parse(ANALYSIS_DATE + 'T00:00:00Z');
+if (isNaN(analysisDateMillis)) {
+  throw new Error('ANALYSIS_DATE must use YYYY-MM-DD format.');
+}
+if (analysisDateMillis > Date.now()) {
+  throw new Error('ANALYSIS_DATE cannot be in the future.');
+}
+if (ANALYSIS_WINDOW_DAYS <= 0 || LOOKBACK_DAYS <= 0) {
+  throw new Error('Analysis and lookback windows must be positive.');
+}
+
+var end = ee.Date(ANALYSIS_DATE);
+var start = end.advance(-ANALYSIS_WINDOW_DAYS, 'day');
+var lookbackPeriod = end.advance(-LOOKBACK_DAYS, 'day');
+
 var CONFLICT_LOOKBACK_MONTHS = 12;
 var CONFLICT_BUFFER_KM = 50;
 var CONFLICT_TIME_DECAY_RATE = 0.1; // Higher = more weight to recent events
 var CONFLICT_PROXIMITY_WEIGHT = 0.6;
 var CONFLICT_FREQUENCY_WEIGHT = 0.4;
+var CONFLICT_FREQUENCY_CAP = 5; // Events per pixel used for normalization
 
-// NEW: Early warning index weights (must sum to 1.0)
+// Early warning index weights (must sum to 1.0)
 var EWI_CATTLE_CONVERGENCE_WEIGHT = 0.35;
 var EWI_CONFLICT_RISK_WEIGHT = 0.35;
 var EWI_RESOURCE_STRESS_WEIGHT = 0.20;
 var EWI_ACCESS_CONSTRAINTS_WEIGHT = 0.10;
+var EWI_WEIGHT_SUM = EWI_CATTLE_CONVERGENCE_WEIGHT +
+  EWI_CONFLICT_RISK_WEIGHT + EWI_RESOURCE_STRESS_WEIGHT +
+  EWI_ACCESS_CONSTRAINTS_WEIGHT;
+if (Math.abs(EWI_WEIGHT_SUM - 1.0) > 1e-6) {
+  throw new Error('EWI weights must sum to 1.0; got ' + EWI_WEIGHT_SUM);
+}
 
-// NEW: Priority zone thresholds
+// Thresholds are hypotheses, not calibrated probabilities.
 var CRITICAL_CONVERGENCE_THRESHOLD = 0.7;
 var CRITICAL_CONFLICT_THRESHOLD = 0.6;
 var HIGH_ALERT_CONVERGENCE_THRESHOLD = 0.6;
@@ -31,18 +60,52 @@ var HIGH_ALERT_CONFLICT_THRESHOLD = 0.7;
 var WATCH_CONVERGENCE_THRESHOLD = 0.4;
 var WATCH_CONFLICT_THRESHOLD = 0.4;
 
-// NEW: Change detection threshold
 var RAPID_DETERIORATION_THRESHOLD = 0.2;
 
-// Processing parameters
+// Processing and normalization parameters
 var ANALYSIS_SCALE = 1000; // meters (for efficiency)
 var EXPORT_SCALE = 500; // meters (higher resolution exports)
+var WATER_OCCURRENCE_THRESHOLD = 50;
+var PERMANENT_WATER_OCCURRENCE_THRESHOLD = 90;
+var RADAR_WATER_THRESHOLD_DB = -15;
+var RAINFALL_NORMALIZATION_MM = 300;
+var MAX_TERRAIN_DIFFICULTY_DEGREES = 45;
+var MAX_SLOPE_FOR_SUITABILITY_DEGREES = 30;
+
+if (ANALYSIS_SCALE <= 0 || EXPORT_SCALE <= 0) {
+  throw new Error('Analysis and export scales must be positive.');
+}
 
 print('═══════════════════════════════════');
 print('SOUTH SUDAN EARLY WARNING SYSTEM');
 print('═══════════════════════════════════');
 print('Analysis date:', end);
-print('Season: Dry (October)');
+print('Analysis window (days):', ANALYSIS_WINDOW_DAYS);
+print('Conflict data mode:', CONFLICT_DATA_MODE);
+if (CONFLICT_DATA_MODE === 'synthetic_demo') {
+  print('WARNING: Synthetic conflict hotspots are enabled. Do not use outputs operationally.');
+}
+
+// A collection can be empty when a date window, filter, or dataset version is
+// wrong. These diagnostics make that failure visible in the GEE Console.
+var reportCollectionSize = function(collection, label) {
+  var count = collection.size();
+  print(label + ' images:', count);
+  count.evaluate(function(value) {
+    if (value === 0) {
+      print('ERROR: ' + label + ' returned no images. Check dates, filters, or dataset availability.');
+    }
+  });
+  return collection;
+};
+
+var medianOrFallback = function(collection, fallback, bandName) {
+  return ee.Image(ee.Algorithms.If(
+    collection.size().gt(0),
+    collection.median(),
+    fallback
+  )).rename(bandName);
+};
 
 // ============================================================================
 // === EXISTING DATA COLLECTION ===
@@ -52,7 +115,7 @@ print('Season: Dry (October)');
 var chirps = ee.ImageCollection('UCSB-CHG/CHIRPS/DAILY')
   .filterBounds(region)
   .filterDate(start, end);
-print('CHIRPS images:', chirps.size());
+reportCollectionSize(chirps, 'CHIRPS');
 
 // 2. SENTINEL-1 RADAR
 var s1 = ee.ImageCollection('COPERNICUS/S1_GRD')
@@ -61,7 +124,7 @@ var s1 = ee.ImageCollection('COPERNICUS/S1_GRD')
   .filter(ee.Filter.eq('instrumentMode','IW'))
   .filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV'))
   .select('VV');
-print('Sentinel-1 images:', s1.size());
+reportCollectionSize(s1, 'Sentinel-1');
 
 // 3. JRC GLOBAL SURFACE WATER
 var jrc = ee.Image('JRC/GSW1_4/GlobalSurfaceWater').clip(region);
@@ -83,37 +146,60 @@ var modisLookback = ee.ImageCollection('MODIS/061/MOD13Q1')
   .filterDate(lookbackPeriod.advance(-90, 'day'), lookbackPeriod)
   .filterBounds(region)
   .select('NDVI');
+reportCollectionSize(modis, 'MODIS current');
+reportCollectionSize(modisHist, 'MODIS historical baseline');
+reportCollectionSize(modisLookback, 'MODIS lookback');
 
 // 5. TERRAIN - SRTM
 var srtm = ee.Image('USGS/SRTMGL1_003').clip(region);
 var slope = ee.Terrain.slope(srtm);
 
 // 6. POPULATION - WorldPop
-var population = ee.ImageCollection('WorldPop/GP/100m/pop')
+var populationCollection = ee.ImageCollection('WorldPop/GP/100m/pop')
   .filterBounds(region)
-  .filterDate('2020-01-01', '2021-01-01')
-  .first()
-  .clip(region);
+  .filterDate('2020-01-01', '2021-01-01');
+print('WorldPop images:', populationCollection.size());
+var population = ee.Image(ee.Algorithms.If(
+  populationCollection.size().gt(0),
+  populationCollection.first(),
+  ee.Image.constant(0).rename('population')
+)).clip(region);
 
 // 7. LAND COVER - ESA WorldCover
-var landcover = ee.ImageCollection('ESA/WorldCover/v200')
-  .first()
-  .clip(region);
+var landcoverCollection = ee.ImageCollection('ESA/WorldCover/v200');
+print('ESA WorldCover images:', landcoverCollection.size());
+var landcover = ee.Image(ee.Algorithms.If(
+  landcoverCollection.size().gt(0),
+  landcoverCollection.first(),
+  ee.Image.constant(0).rename('Map')
+)).clip(region);
 
 // ============================================================================
 // === NEW: CONFLICT DATA COLLECTION ===
 // ============================================================================
 
-// ACLED conflict events (placeholder - replace with actual ACLED data if available)
-// NOTE: ACLED data typically requires API access or manual import
-// This creates a placeholder function that can be replaced with actual data
-
 var getConflictData = function() {
-  // ASSUMPTION: Replace this with actual ACLED FeatureCollection
-  // Example: ee.FeatureCollection('users/your_username/acled_south_sudan')
+  var conflictStart = end.advance(-CONFLICT_LOOKBACK_MONTHS, 'month');
 
-  // For now, create synthetic conflict hotspots based on known high-risk areas
-  // TODO: Replace with actual ACLED import
+  if (CONFLICT_DATA_MODE === 'asset') {
+    if (CONFLICT_ASSET_ID.indexOf('your_username') !== -1) {
+      throw new Error('Set CONFLICT_ASSET_ID to an imported, normalized GEE asset.');
+    }
+    // Required asset schema is documented in docs/deployment.md:
+    // point geometry, numeric `date` in milliseconds, numeric `fatalities`,
+    // and optional `event_type`.
+    return ee.FeatureCollection(CONFLICT_ASSET_ID)
+      .filterBounds(region)
+      .filter(ee.Filter.gte('date', conflictStart.millis()))
+      .filter(ee.Filter.lte('date', end.millis()));
+  }
+
+  if (CONFLICT_DATA_MODE !== 'synthetic_demo') {
+    throw new Error("CONFLICT_DATA_MODE must be 'asset' or 'synthetic_demo'.");
+  }
+
+  // These points are intentionally synthetic and exist only to demonstrate
+  // the rasterization pipeline when an ACLED asset is unavailable.
 
   var knownHotspots = ee.FeatureCollection([
     ee.Feature(ee.Geometry.Point([31.6, 9.5]), {date: end.millis(), fatalities: 15, event_type: 'Violence against civilians'}),
@@ -123,21 +209,21 @@ var getConflictData = function() {
     ee.Feature(ee.Geometry.Point([31.2, 6.5]), {date: end.advance(-120, 'day').millis(), fatalities: 20, event_type: 'Violence against civilians'})
   ]);
 
-  return knownHotspots;
+  return knownHotspots.filterBounds(region);
 };
 
 var conflictEvents = getConflictData();
-print('Conflict events loaded (placeholder data)');
+print('Conflict events in analysis window:', conflictEvents.size());
 
 // ============================================================================
 // === EXISTING DERIVED INDICATORS ===
 // ============================================================================
 
 // --- A. WATER AVAILABILITY INDICATORS ---
-var s1median = s1.median();
-var s1Water = s1median.lt(-15).unmask(0);
+var s1median = medianOrFallback(s1, ee.Image.constant(-20), 'VV');
+var s1Water = s1median.lt(RADAR_WATER_THRESHOLD_DB).unmask(0);
 
-var reliableWaterMask = jrcOccurrence.gt(50).unmask(0);
+var reliableWaterMask = jrcOccurrence.gt(WATER_OCCURRENCE_THRESHOLD).unmask(0);
 var distToWater = reliableWaterMask
   .fastDistanceTransform()
   .sqrt()
@@ -156,7 +242,7 @@ var rain30 = chirps.filterDate(start30, end).sum().unmask(0);
 var start60 = end.advance(-60, 'day');
 var rainPrev30 = chirps.filterDate(start60, start30).sum().unmask(0);
 
-var rain30Norm = rain30.divide(300).clamp(0, 1);
+var rain30Norm = rain30.divide(RAINFALL_NORMALIZATION_MM).clamp(0, 1);
 
 var rainDecline = rainPrev30.subtract(rain30)
   .divide(rainPrev30.add(1))
@@ -164,12 +250,12 @@ var rainDecline = rainPrev30.subtract(rain30)
   .clamp(0, 1);
 
 // --- C. VEGETATION / FORAGE INDICATORS ---
-var ndviNow = modis.median()
+var ndviNow = medianOrFallback(modis, ee.Image.constant(3000), 'NDVI')
   .divide(10000)
   .clamp(0, 1)
   .unmask(0.3);
 
-var ndviHist = modisHist.median()
+var ndviHist = medianOrFallback(modisHist, ee.Image.constant(3000), 'NDVI')
   .divide(10000)
   .clamp(0, 1)
   .unmask(0.3);
@@ -181,7 +267,7 @@ var forageScore = ndviNow.multiply(0.7)
   .clamp(0, 1);
 
 // NEW: Lookback NDVI for change detection
-var ndviLookback = modisLookback.median()
+var ndviLookback = medianOrFallback(modisLookback, ee.Image.constant(3000), 'NDVI')
   .divide(10000)
   .clamp(0, 1)
   .unmask(0.3);
@@ -196,11 +282,10 @@ var habitatScore = grassland.multiply(1.0)
 
 // --- E. TERRAIN SUITABILITY ---
 var slopeScore = ee.Image(1)
-  .subtract(slope.divide(30).clamp(0, 1));
+  .subtract(slope.divide(MAX_SLOPE_FOR_SUITABILITY_DEGREES).clamp(0, 1));
 
 // --- F. HUMAN INFLUENCE ---
 var popDensity = population.divide(100).clamp(0, 20).unmask(0);
-var humanScore = popDensity.multiply(-0.05).add(0.1).clamp(-0.5, 0.2);
 
 // --- G. COMPOSITE INDICATORS ---
 var waterScore = waterProximity.multiply(0.6)
@@ -223,7 +308,7 @@ var cattleConvergence = waterScore.multiply(0.45)
 
 // Apply exclusion zones
 var urbanMask = popDensity.lt(10);
-var waterExclude = jrcOccurrence.lt(90);
+var waterExclude = jrcOccurrence.lt(PERMANENT_WATER_OCCURRENCE_THRESHOLD);
 
 cattleConvergence = cattleConvergence
   .where(urbanMask.not(), 0)
@@ -240,9 +325,6 @@ print('════════════════════════�
 
 // Function to create conflict proximity layer with time decay
 var createConflictProximityLayer = function(events, bufferKm, timeDecayRate) {
-  // Convert events to image with time-weighted intensity
-  var conflictImage = ee.Image(0).float();
-
   // Create buffer zones around each event with time decay
   var buffered = events.map(function(feature) {
     var eventTime = ee.Date(feature.getNumber('date'));
@@ -277,19 +359,19 @@ var conflictProximity = createConflictProximityLayer(
 // Normalize to 0-1
 conflictProximity = conflictProximity.unitScale(0, 1).clamp(0, 1);
 
-// Calculate conflict frequency (events per 10km² cell)
+// Calculate conflict frequency (event count; spatial meaning depends on export scale)
 var conflictFrequency = conflictEvents.reduceToImage({
   properties: ['fatalities'],
   reducer: ee.Reducer.count()
 }).unmask(0).clip(region);
 
-conflictFrequency = conflictFrequency.unitScale(0, 5).clamp(0, 1).rename('conflict_frequency');
+conflictFrequency = conflictFrequency.unitScale(0, CONFLICT_FREQUENCY_CAP)
+  .clamp(0, 1)
+  .rename('conflict_frequency');
 
-// NEW: Ethnic boundary zones (placeholder - requires ethnographic data)
-// TODO: Replace with actual ethnic territory boundaries
-var ethnicBoundaryRisk = ee.Image(0.5).clip(region).rename('ethnic_boundary_risk');
-// ASSUMPTION: Uniform medium risk across region (0.5)
-// In production, use actual ethnic territory polygons
+// Ethnic territory and identity data are intentionally not modeled. Adding a
+// uniform or inferred ethnic-risk surface would create false precision and
+// increase the risk of stigmatizing communities.
 
 // COMPOSITE CONFLICT RISK SCORE
 var conflictRisk = conflictProximity.multiply(CONFLICT_PROXIMITY_WEIGHT)
@@ -320,7 +402,7 @@ print('Resource stress calculated');
 // ============================================================================
 
 // Combines population pressure and terrain difficulty
-var terrainDifficulty = slope.divide(45).clamp(0, 1); // 45° = max difficulty
+var terrainDifficulty = slope.divide(MAX_TERRAIN_DIFFICULTY_DEGREES).clamp(0, 1);
 
 var accessConstraints = popDensity.divide(20).clamp(0, 1).multiply(0.6)
   .add(terrainDifficulty.multiply(0.4))
@@ -388,7 +470,7 @@ print('════════════════════════�
 print('🎯 PRIORITY ZONE CLASSIFICATION');
 print('═══════════════════════════════════');
 
-// Class 1: CRITICAL - immediate intervention needed
+// Class 1: CRITICAL - highest modeled priority; not an action instruction
 var criticalZones = cattleConvergence.gt(CRITICAL_CONVERGENCE_THRESHOLD)
   .and(conflictRisk.gt(CRITICAL_CONFLICT_THRESHOLD));
 
@@ -713,7 +795,7 @@ Export.image.toDrive({
   formatOptions: {cloudOptimized: true}
 });
 
-print('7 exports prepared - check Tasks tab');
+print('7 exports prepared - review each task before starting it.');
 
 // ============================================================================
 // === INTERPRETATION GUIDE ===
@@ -724,16 +806,18 @@ print('📖 INTERPRETATION GUIDE');
 print('═══════════════════════════════════');
 print('');
 print('EARLY WARNING INDEX (0-1):');
-print('  0.0-0.3 = LOW - Routine monitoring');
-print('  0.3-0.5 = MODERATE - Increased vigilance');
-print('  0.5-0.7 = HIGH - Deploy field teams');
-print('  0.7-1.0 = CRITICAL - Immediate intervention');
+print('  0.0-0.3 = LOW DISPLAY BAND');
+print('  0.3-0.5 = MODERATE DISPLAY BAND');
+print('  0.5-0.7 = HIGH DISPLAY BAND');
+print('  0.7-1.0 = CRITICAL DISPLAY BAND');
+print('  Bands are descriptive and not calibrated probabilities or action triggers.');
 print('');
 print('PRIORITY ZONES:');
-print('  Class 1 (CRITICAL) = Red - Immediate action');
-print('  Class 2 (HIGH ALERT) = Orange - Deploy monitoring');
-print('  Class 3 (WATCH) = Yellow - Early preparation');
-print('  Class 4 (STABLE) = Light orange - Routine');
+print('  Class 1 (CRITICAL) = Red - Highest modeled priority');
+print('  Class 2 (HIGH ALERT) = Orange - Elevated modeled priority');
+print('  Class 3 (WATCH) = Yellow - Watch modeled conditions');
+print('  Class 4 (STABLE) = Light orange - Lower modeled priority');
+print('  Classes do not prescribe interventions.');
 print('');
 print('CONFLICT RISK (0-1):');
 print('  Based on proximity + frequency of recent events');
@@ -744,5 +828,6 @@ print('  0 = Abundant water + forage');
 print('  1 = Severe scarcity → competition likely');
 print('═══════════════════════════════════');
 print('');
-print('✅ SYSTEM READY FOR OPERATIONAL USE');
+print('RESEARCH RUN COMPLETE - NOT VALIDATED FOR OPERATIONAL DECISIONS');
+print('Review docs/ethics.md, docs/limitations.md, and docs/validation.md before sharing outputs.');
 print('═══════════════════════════════════');
