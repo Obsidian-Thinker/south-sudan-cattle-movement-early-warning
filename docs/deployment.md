@@ -15,6 +15,9 @@ alerts, mobile access, or a field decision protocol.
 4. The default `CONFLICT_DATA_MODE = 'asset'` prevents accidental use of demo
    points. Set it to `'synthetic_demo'` only for checking that the
    rasterization pipeline runs; synthetic points are not observations.
+   If you only have aggregate ACLED data, set it to `'none'` for the
+   satellite/environmental baseline. This produces no conflict signal; use
+   the Admin 1 table export for comparison with aggregate labels.
 5. Run the script and inspect the Console for empty-collection errors.
 6. Review export tasks and start them individually only after a safety review.
 
@@ -38,6 +41,12 @@ use a real event table:
    `CONFLICT_ASSET_ID = 'users/your_username/...'`.
 5. Check the printed event count and confirm that the asset is filtered to the
    analysis region and lookback window.
+
+Aggregate provider exports are not interchangeable with event points. If the
+available ACLED product is aggregated by state/county and period, keep it in
+its original administrative form and use [data_contracts.md](data_contracts.md)
+for validation. Do not fabricate coordinates or event dates to satisfy the
+event-asset schema.
 
 Event data must be treated as sensitive. Do not publish raw event coordinates,
 movement routes, or high-resolution risk exports without a documented

@@ -17,6 +17,9 @@ preserved when exporting or reprojecting.
 | `risk_change_30d` | Current convergence minus lookback convergence | approximately -1–1 | current and lookback MODIS/environmental layers | High: date windows and missing data |
 | `rapid_deterioration` | Positive change above configured threshold | 0/1 mask | `risk_change_30d` | High: threshold is uncalibrated |
 | `large_clusters` | High-EWI connected areas meeting the area threshold | 0/1 mask | EWI and pixel area | Medium: connectivity and scale |
+| `landsat_water_current` | Optical water proxy in the current 30-day window | 0/1 mask | Landsat 8/9 MNDWI or NDWI | High: clouds, thresholds, mixed pixels |
+| `landsat_water_change_30d` | Current Landsat water proxy minus preceding-window proxy | -1, 0, 1 | Landsat current and previous composites | High: image availability and optical conditions |
+| `cattle_observation_signal` | Optional point-observation comparison layer | 0–1 indicator | Approved cattle observation asset | Very high: coverage, consent, and observation bias; not in EWI |
 
 ## Interpretation rules
 

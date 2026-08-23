@@ -55,21 +55,27 @@ This approach is grounded in:
 
 **Processing Steps**:
 1. Sum CHIRPS rainfall over the current 30-day and previous 30-day windows
-2. Convert JRC water occurrence, Sentinel-1 radar, and recent rainfall into a
-   water-availability proxy
+2. Convert JRC water occurrence, Sentinel-1 radar, recent Landsat optical water
+   observations, and recent rainfall into a water-availability proxy
 3. Normalize the proxy to 0-1 (0 = less available signal, 1 = more available
    signal)
 
 The implemented availability proxy is:
 
 ```
-Water_Score = 0.60 × Water_Proximity
-            + 0.30 × Sentinel1_Water_Proxy
+Water_Score = 0.50 × Water_Proximity
+            + 0.20 × Sentinel1_Water_Proxy
+            + 0.20 × Landsat_Water_Proxy
             + 0.10 × Recent_Rainfall_Normalized
 ```
 
 This is an environmental indicator, not a direct measurement of livestock
 water access.
+
+The Landsat proxy is the union of MNDWI and NDWI threshold tests on masked
+Landsat 8/9 surface reflectance. The current 30-day composite is compared
+with the preceding 30-day composite. Cloud cover, inundation, sediment,
+vegetation, and mixed pixels can all produce false changes.
 
 ### 2. Vegetation Stress Index
 
@@ -167,6 +173,22 @@ EWI = 0.35 × Cattle_Convergence
 These are relative indicators, not probabilities. In particular, a conflict
 event used to construct the historical context feature must not also be used as
 the future outcome label in validation.
+
+### News and cattle observations
+
+News articles and ACLED analysis pieces are treated as secondary context and
+provenance, not as automatic event labels. Search results are not a data source:
+each included item needs a canonical URL, publication date, publisher,
+administrative unit, coded topic/signal, confidence, and retrospective flag.
+The contract is defined in [data_contracts.md](data_contracts.md). News should
+be tested through ablation and time-availability checks before entering any
+score.
+
+Likewise, a cattle camp, GPS fix, or reported route is an observation/proxy,
+not complete cattle tracking. The GEE script can display an approved point
+observation asset for comparison, but the signal is intentionally excluded
+from the EWI until coverage, consent, and out-of-sample usefulness are
+demonstrated.
 
 ### 5. Classification into Risk Classes
 

@@ -94,12 +94,18 @@ This model leverages multiple free, publicly available satellite datasets:
 |---------|---------|------------|----------|
 | **CHIRPS** | Precipitation & drought monitoring | 5.5 km, daily | UC Santa Barbara |
 | **JRC Global Surface Water** | Surface water extent & change | 30 m | European Commission JRC |
+| **Landsat 8/9 Collection 2 L2** | Recent optical water proxy and 30-day change | 30 m source, summarized here | USGS/NASA |
 | **MODIS NDVI** | Vegetation health & grazing quality | 250 m product, composited here | NASA |
 | **Sentinel-1** | Radar water proxy | 10 m source, summarized here | ESA/Copernicus |
 | **SRTM** | Slope and terrain | 30 m | USGS/NASA |
 | **ESA WorldCover** | Habitat suitability | 10 m | ESA |
 | **WorldPop** | Population-pressure context | 100 m | WorldPop Project |
 | **ACLED or another vetted event table** | Historical conflict context and validation | Event-level | Data provider |
+| **UCDP GED v26.1** | Independent event-level validation through 2025 | Event-level | Uppsala University |
+| **UCDP Candidate v26.0.7** | Provisional 2026 monitoring context | Event-level | Uppsala University |
+| **Aggregate conflict export** | State/county-period validation totals when event points are unavailable | Administrative unit and period | Data provider |
+| **News/context metadata** | Auditable secondary context; not yet an EWI feature | Article and administrative unit | Publisher |
+| **Cattle observations** | Optional camp/GPS/route comparison layer; not yet EWI feature | Point observations | Approved partner/source |
 
 All environmental datasets are accessed through Google Earth Engine. Conflict data is not downloaded by the script: it must be imported as a normalized private GEE Asset, or the script can be run with clearly labeled synthetic demonstration points. See [docs/data_sources.md](docs/data_sources.md) and [docs/deployment.md](docs/deployment.md).
 
@@ -127,13 +133,19 @@ All environmental datasets are accessed through Google Earth Engine. Conflict da
 
 4. Review the configuration section at the top of the script. At minimum, set `ANALYSIS_DATE` to a completed date in the past.
 
-5. The default `CONFLICT_DATA_MODE = 'asset'` requires your imported conflict asset. For a code-only pipeline check, explicitly set it to `'synthetic_demo'`; the Console will warn and those outputs must not be treated as evidence.
+5. The default `CONFLICT_DATA_MODE = 'asset'` requires an imported point-event conflict asset. With aggregate-only access, set it to `'none'` to run the satellite/environmental baseline and export Admin 1 summaries; conflict risk will be zero and must not be interpreted as measured absence of violence. Set it to `'synthetic_demo'` only for a code-only pipeline check; the Console will warn and those outputs must not be treated as evidence.
 
 6. Click **Run**, inspect the Console for empty-collection errors, and review the generated Tasks before starting exports.
 
 7. Use the Map panel to inspect the environmental indicators, conflict-context layer, composite index, change detection, and priority classes.
 
 8. Start exports only for an approved research or humanitarian workflow. Public-facing products should be aggregated and spatially coarsened as described in [docs/ethics.md](docs/ethics.md).
+
+The script also adds current and preceding 30-day Landsat 8/9 optical water
+composites. If no usable image is found, a zero fallback is used and the
+Console prints a warning; inspect this before interpreting results. Optional
+cattle observations can be enabled only after importing an approved asset and
+remain a comparison layer rather than an EWI feature.
 
 **Option 2: Run with an imported conflict asset**
 
@@ -157,7 +169,12 @@ south-sudan-cattle-movement-early-warning/
 ├── gee/
 │   └── cattle_movement_risk_model.js  # Main GEE research model
 ├── validate_model.py                  # Guarded validation/diagnostics script
+├── scripts/check_data_contracts.py    # Dependency-free input CSV checker
+├── scripts/prepare_acled_aggregate.py # XLSX-to-canonical aggregate converter
+├── scripts/prepare_ucdp_data.py       # Private UCDP South Sudan extractor
 ├── requirements.txt                   # Python validation dependencies
+├── schemas/                            # Header-only input contract examples
+├── data/special_events_2021_2026.csv   # Sourced calendar context features
 ├── tests/                             # Dependency-free repository checks
 ├── validation_dataset_full.csv        # Incomplete provisional export; not benchmark evidence
 ├── validation_run.log                 # Historical run log; do not treat as current results
@@ -166,6 +183,9 @@ south-sudan-cattle-movement-early-warning/
     ├── architecture.md                # Processing flow and component boundaries
     ├── data_dictionary.md             # Output layers, units, ranges, sensitivity
     ├── data_sources.md                # Dataset provenance and access
+    ├── data_contracts.md               # Aggregate/news/cattle input schemas
+    ├── ucdp_api_access_request.md      # Fill-in template for UCDP access
+    ├── special_events.md               # Calendar hypotheses and evaluation
     ├── deployment.md                  # GEE setup and conflict-asset schema
     ├── ethics.md                      # Responsible-use and governance guidance
     ├── limitations.md                 # Failure modes and uncertainty
@@ -187,6 +207,25 @@ python3 validate_model.py --input validation_dataset_full.csv
 ```
 
 The default command now fails on incomplete data instead of silently imputing scores. The historical `validation_run.log` and image files are retained as provenance of an earlier run, not as claims that the current model is validated. See [docs/validation.md](docs/validation.md) for the required temporal split, leakage checks, uncertainty reporting, and acceptance criteria.
+
+When the ACLED response arrives, validate the aggregate export before any
+normalization:
+
+```bash
+python3 scripts/check_data_contracts.py \
+  --contract aggregate-conflict path/to/aggregate_conflict.csv
+```
+
+See [docs/data_contracts.md](docs/data_contracts.md). Do not convert
+administrative totals into invented event coordinates.
+
+The current derived files are intentionally separated by evaluation role:
+
+```text
+data/private/acled_south_sudan_admin1_weekly_2021_2024.csv  # historical backtest
+data/private/acled_south_sudan_admin1_weekly_2025.csv       # independent holdout
+data/private/acled_south_sudan_admin1_weekly_2026_partial.csv # monitoring only
+```
 
 ## Limitations
 

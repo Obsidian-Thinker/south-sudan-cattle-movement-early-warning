@@ -11,7 +11,24 @@ venv/
 .pytest_cache/
 .matplotlib/
 
+# Restricted and generated input data
+data/private/
+data/derived/
+
+# ACLED exports may be restricted; keep original workbooks out of Git
+*_aggregated_data_*.xlsx
+number_of_political_violence_events_*.xlsx
+
+# UCDP raw downloads and codebooks are kept local/private
+ged261-csv.zip
+ged261.pdf
+GEDEvent_v26_0_7.csv
+organizedviolencecy-261-csv.zip
+UCDP_OrganizedViolenceCY_Codebook_261.pdf
+ucdp-candidate-codebook1.5.pdf
+GEDEvent_v26_1.csv
+OrganizedViolenceCYDataSet26_1.csv
+
 # Generated validation plots and local run logs
 validation_results.png
 *.log
-

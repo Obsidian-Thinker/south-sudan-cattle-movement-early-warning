@@ -25,9 +25,19 @@ class RepositorySafetyTests(unittest.TestCase):
 
     def test_synthetic_mode_is_explicitly_labeled(self):
         self.assertIn("CONFLICT_DATA_MODE = 'asset'", GEE_SCRIPT)
+        self.assertIn("CONFLICT_DATA_MODE === 'none'", GEE_SCRIPT)
         self.assertIn("'synthetic_demo'", GEE_SCRIPT)
         self.assertIn("Synthetic conflict hotspots are enabled", GEE_SCRIPT)
         self.assertIn("NOT VALIDATED FOR OPERATIONAL DECISIONS", GEE_SCRIPT)
+
+    def test_recent_water_and_cattle_inputs_are_explicit(self):
+        self.assertIn("LANDSAT/LC08/C02/T1_L2", GEE_SCRIPT)
+        self.assertIn("LANDSAT/LC09/C02/T1_L2", GEE_SCRIPT)
+        self.assertIn("landsat_water_change_30d", GEE_SCRIPT)
+        self.assertIn("CATTLE_OBSERVATIONS_MODE = 'none'", GEE_SCRIPT)
+        self.assertIn("not in EWI", GEE_SCRIPT)
+        self.assertIn("FAO/GAUL/2015/level1", GEE_SCRIPT)
+        self.assertIn("south_sudan_admin1_model_summary", GEE_SCRIPT)
 
     def test_ethnic_risk_surface_is_not_in_model(self):
         self.assertNotIn("ethnicBoundaryRisk", GEE_SCRIPT)

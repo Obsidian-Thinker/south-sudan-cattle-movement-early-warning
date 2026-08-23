@@ -67,7 +67,24 @@ This document provides detailed information about all datasets used in the cattl
 
 ---
 
-### 3. MODIS Vegetation Indices
+### 3. Landsat 8/9 Collection 2 Level 2
+
+**Provider**: USGS/NASA
+
+**Access**:
+- Google Earth Engine: `LANDSAT/LC08/C02/T1_L2` and `LANDSAT/LC09/C02/T1_L2`
+- Dataset guide: https://developers.google.com/earth-engine/guides/landsat
+
+**Use in Model**:
+- Build current and preceding 30-day surface-reflectance composites.
+- Derive an optical water proxy from MNDWI and NDWI.
+- Compare the two windows as a recent water-presence change signal.
+
+The Landsat layer complements, rather than replaces, JRC Global Surface Water.
+It is affected by cloud masking, thresholds, mixed pixels, and image
+availability. It is not a direct measure of livestock access or herd movement.
+
+### 4. MODIS Vegetation Indices
 
 **Full Name**: Moderate Resolution Imaging Spectroradiometer NDVI/EVI Products
 
@@ -102,7 +119,7 @@ EVI or the older `006` collection IDs listed in some legacy examples.
 
 ---
 
-### 4. NASA SMAP Soil Moisture (Optional)
+### 5. NASA SMAP Soil Moisture (Optional)
 
 **Full Name**: Soil Moisture Active Passive
 
@@ -128,7 +145,7 @@ EVI or the older `006` collection IDs listed in some legacy examples.
 
 ## Contextual Datasets
 
-### 5. WorldPop Population Density
+### 6. WorldPop Population Density
 
 **Provider**: WorldPop Project (University of Southampton)
 
@@ -149,7 +166,7 @@ EVI or the older `006` collection IDs listed in some legacy examples.
 
 ---
 
-### 6. FAO Livestock Density (GLiPHA)
+### 7. FAO Livestock Density (GLiPHA)
 
 **Full Name**: Global Livestock Production and Health Atlas
 
@@ -175,7 +192,7 @@ EVI or the older `006` collection IDs listed in some legacy examples.
 
 ---
 
-### 7. ACLED Conflict Events
+### 8. ACLED Conflict Events
 
 **Full Name**: Armed Conflict Location & Event Data Project
 
@@ -205,9 +222,41 @@ EVI or the older `006` collection IDs listed in some legacy examples.
 
 ---
 
+### 9. UCDP Conflict Data
+
+**Full Name**: Uppsala Conflict Data Program Georeferenced Event Dataset
+
+**Provider**: Department of Peace and Conflict Research, Uppsala University
+
+**Access**:
+- Official download center: https://ucdp.uu.se/downloads/
+- GED v26.1 is used for final event-level validation through 2025.
+- UCDP Candidate v26.0.7 is retained separately for provisional 2026 monitoring.
+- The repository does not call the UCDP API and never stores API tokens.
+
+**Characteristics**:
+- GED records lethal organized-violence events with dates, coordinates,
+  violence type, administrative names, and best/high/low fatality estimates.
+- `where_prec` records geographic precision; lower values are more precise.
+- GED is not equivalent to ACLED: nonfatal incidents and demonstrations may be
+  absent, and the sources use different collection and coding rules.
+
+**Use in Model**:
+- Independent comparison and historical validation, not an automatically
+  merged replacement for the ACLED aggregate series.
+- The local preparation utility filters South Sudan (`country_id=626`) and
+  writes event-level and Saturday-week Admin 1 extracts to `data/private/ucdp/`.
+- 2025 remains an independent holdout; Candidate 2026 records are monitoring
+  context only and must not be described as final UCDP GED observations.
+
+**Citation**:
+> Davies, S., Pettersson, T., & Öberg, M. (2026). Organized violence 1989–2025, and violent political protests. *Journal of Peace Research*. Also cite Sundberg & Melander (2013), *Introducing the UCDP Georeferenced Event Dataset*, and the exact UCDP version/codebook used.
+
+---
+
 ## Administrative and Reference Data
 
-### 8. South Sudan Administrative Boundaries
+### 9. South Sudan Administrative Boundaries
 
 **Sources**:
 - **Humanitarian Data Exchange (HDX)**: https://data.humdata.org/
@@ -251,6 +300,7 @@ EVI or the older `006` collection IDs listed in some legacy examples.
 | WorldPop | No | Free | Annual |
 | FAO Livestock | No | Free | Static (2010) |
 | ACLED | Account / data-use terms vary | Check provider terms | Provider-dependent |
+| UCDP GED downloads | No for bulk files | Free, CC BY 4.0 | Annual final release; Candidate monthly |
 | Admin Boundaries | No | Free | As updated |
 
 ---

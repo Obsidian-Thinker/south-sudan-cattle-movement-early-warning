@@ -9,14 +9,16 @@ service.
 ## Processing flow
 
 ```text
-Public GEE collections                         Private / imported events
+Public GEE collections                         Private / imported context
 CHIRPS, Sentinel-1, JRC Water,                 normalized conflict asset
-MODIS, SRTM, WorldPop, WorldCover              (or synthetic demo points)
+Landsat 8/9, MODIS, SRTM,                      optional cattle observations
+WorldPop, WorldCover                            (or synthetic demo points)
           |                                               |
           +----------------------+------------------------+
                                  v
-             water, rainfall, forage, habitat, terrain,
-             population context, conflict proximity/frequency
+             water, rainfall, dynamic Landsat water, forage,
+             habitat, terrain, population context,
+             conflict proximity/frequency
                                  |
                                  v
                     cattle convergence (0-1)
@@ -31,10 +33,16 @@ MODIS, SRTM, WorldPop, WorldCover              (or synthetic demo points)
                                  |
               priority classes, change flags, statistics
                                  |
-                    Map layers + Drive GeoTIFF tasks
+             Map layers + Drive GeoTIFF tasks
                                  |
-             optional exported table -> validate_model.py
+             Admin 1 summary table -> aggregate-data validation
 ```
+
+News metadata and aggregate administrative conflict totals are maintained as
+separate local contracts. Aggregate totals can support administrative-unit
+backtesting, but cannot be promoted to precise event points. News and cattle
+observations remain comparison/context layers until leakage-safe tests show
+that they improve held-out performance.
 
 ## Important boundary
 
@@ -50,4 +58,3 @@ Inputs have different resolutions. The script computes at `ANALYSIS_SCALE`
 is not the same as information resolution; resampling does not create new
 ground truth. Detailed outputs can expose sensitive locations and should remain
 restricted according to [ethics.md](ethics.md).
-

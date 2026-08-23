@@ -14,8 +14,30 @@ var region = ee.Geometry.Rectangle([23.5, 3.5, 35.5, 12.5]);
 // Conflict data must be imported into the user's GEE Assets. GEE scripts should
 // not contain API credentials. Use 'asset' only after importing a vetted,
 // schema-normalized event table; 'synthetic_demo' is for code demonstrations.
-var CONFLICT_DATA_MODE = 'asset'; // 'asset' or explicitly 'synthetic_demo'
+var CONFLICT_DATA_MODE = 'asset'; // 'asset', 'none', or explicitly 'synthetic_demo'
 var CONFLICT_ASSET_ID = 'users/your_username/acled_south_sudan_normalized';
+
+// Dynamic optical-water monitoring. JRC Global Surface Water is a historical
+// reference layer; this Landsat signal is the recent change-sensitive
+// complement. It is a proxy and is not a direct measurement of livestock
+// access to water.
+var LANDSAT_CLOUD_COVER_MAX = 70;
+var LANDSAT_WATER_MNDWI_THRESHOLD = 0.15;
+var LANDSAT_WATER_NDWI_THRESHOLD = 0.20;
+var LANDSAT_WATER_WINDOW_DAYS = 30;
+
+// Optional observation support. Leave disabled unless you have an approved,
+// privacy-reviewed asset of point/camp observations. This signal is displayed
+// for comparison only and is deliberately not included in the EWI yet.
+var CATTLE_OBSERVATIONS_MODE = 'none'; // 'none' or 'asset'
+var CATTLE_OBSERVATIONS_ASSET_ID = 'users/your_username/cattle_observations';
+
+// Public administrative boundaries used to export model summaries that can
+// be joined to aggregate ACLED labels. This is an Admin 1 summary, not an
+// event-location reconstruction.
+var ADMIN1_BOUNDARY_DATASET = 'FAO/GAUL/2015/level1';
+var ADMIN1_COUNTRY_PROPERTY = 'ADM0_NAME';
+var ADMIN1_NAME_PROPERTY = 'ADM1_NAME';
 
 // Validate browser-side configuration before constructing server-side objects.
 var analysisDateMillis = Date.parse(ANALYSIS_DATE + 'T00:00:00Z');
@@ -75,6 +97,15 @@ var MAX_SLOPE_FOR_SUITABILITY_DEGREES = 30;
 if (ANALYSIS_SCALE <= 0 || EXPORT_SCALE <= 0) {
   throw new Error('Analysis and export scales must be positive.');
 }
+if (LANDSAT_CLOUD_COVER_MAX < 0 || LANDSAT_CLOUD_COVER_MAX > 100) {
+  throw new Error('LANDSAT_CLOUD_COVER_MAX must be between 0 and 100.');
+}
+if (LANDSAT_WATER_WINDOW_DAYS <= 0) {
+  throw new Error('LANDSAT_WATER_WINDOW_DAYS must be positive.');
+}
+if (CATTLE_OBSERVATIONS_MODE !== 'none' && CATTLE_OBSERVATIONS_MODE !== 'asset') {
+  throw new Error("CATTLE_OBSERVATIONS_MODE must be 'none' or 'asset'.");
+}
 
 print('═══════════════════════════════════');
 print('SOUTH SUDAN EARLY WARNING SYSTEM');
@@ -84,6 +115,9 @@ print('Analysis window (days):', ANALYSIS_WINDOW_DAYS);
 print('Conflict data mode:', CONFLICT_DATA_MODE);
 if (CONFLICT_DATA_MODE === 'synthetic_demo') {
   print('WARNING: Synthetic conflict hotspots are enabled. Do not use outputs operationally.');
+}
+if (CONFLICT_DATA_MODE === 'none') {
+  print('INFO: Conflict input disabled. This is a satellite/environmental baseline, not the full EWI.');
 }
 
 // A collection can be empty when a date window, filter, or dataset version is
@@ -150,11 +184,43 @@ reportCollectionSize(modis, 'MODIS current');
 reportCollectionSize(modisHist, 'MODIS historical baseline');
 reportCollectionSize(modisLookback, 'MODIS lookback');
 
-// 5. TERRAIN - SRTM
+// 5. LANDSAT 8/9 SURFACE REFLECTANCE - DYNAMIC WATER PROXY
+var landsat = ee.ImageCollection('LANDSAT/LC08/C02/T1_L2')
+  .merge(ee.ImageCollection('LANDSAT/LC09/C02/T1_L2'))
+  .filterBounds(region)
+  .filter(ee.Filter.lte('CLOUD_COVER', LANDSAT_CLOUD_COVER_MAX));
+
+var maskLandsat = function(image) {
+  var qa = image.select('QA_PIXEL');
+  var clear = qa.bitwiseAnd(1 << 1).eq(0)
+    .and(qa.bitwiseAnd(1 << 2).eq(0))
+    .and(qa.bitwiseAnd(1 << 3).eq(0))
+    .and(qa.bitwiseAnd(1 << 4).eq(0))
+    .and(qa.bitwiseAnd(1 << 5).eq(0));
+  var saturation = image.select('QA_RADSAT').eq(0);
+  var optical = image.select('SR_B.*').multiply(0.0000275).add(-0.2);
+  return image.addBands(optical, null, true)
+    .updateMask(clear)
+    .updateMask(saturation);
+};
+
+var landsatCurrentCollection = landsat
+  .filterDate(end.advance(-LANDSAT_WATER_WINDOW_DAYS, 'day'), end)
+  .map(maskLandsat);
+var landsatPreviousCollection = landsat
+  .filterDate(
+    end.advance(-2 * LANDSAT_WATER_WINDOW_DAYS, 'day'),
+    end.advance(-LANDSAT_WATER_WINDOW_DAYS, 'day')
+  )
+  .map(maskLandsat);
+reportCollectionSize(landsatCurrentCollection, 'Landsat current water window');
+reportCollectionSize(landsatPreviousCollection, 'Landsat previous water window');
+
+// 6. TERRAIN - SRTM
 var srtm = ee.Image('USGS/SRTMGL1_003').clip(region);
 var slope = ee.Terrain.slope(srtm);
 
-// 6. POPULATION - WorldPop
+// 7. POPULATION - WorldPop
 var populationCollection = ee.ImageCollection('WorldPop/GP/100m/pop')
   .filterBounds(region)
   .filterDate('2020-01-01', '2021-01-01');
@@ -165,7 +231,7 @@ var population = ee.Image(ee.Algorithms.If(
   ee.Image.constant(0).rename('population')
 )).clip(region);
 
-// 7. LAND COVER - ESA WorldCover
+// 8. LAND COVER - ESA WorldCover
 var landcoverCollection = ee.ImageCollection('ESA/WorldCover/v200');
 print('ESA WorldCover images:', landcoverCollection.size());
 var landcover = ee.Image(ee.Algorithms.If(
@@ -174,12 +240,20 @@ var landcover = ee.Image(ee.Algorithms.If(
   ee.Image.constant(0).rename('Map')
 )).clip(region);
 
+var admin1Boundaries = ee.FeatureCollection(ADMIN1_BOUNDARY_DATASET)
+  .filter(ee.Filter.eq(ADMIN1_COUNTRY_PROPERTY, 'South Sudan'));
+print('South Sudan Admin 1 boundary units:', admin1Boundaries.size());
+
 // ============================================================================
 // === NEW: CONFLICT DATA COLLECTION ===
 // ============================================================================
 
 var getConflictData = function() {
   var conflictStart = end.advance(-CONFLICT_LOOKBACK_MONTHS, 'month');
+
+  if (CONFLICT_DATA_MODE === 'none') {
+    return ee.FeatureCollection([]);
+  }
 
   if (CONFLICT_DATA_MODE === 'asset') {
     if (CONFLICT_ASSET_ID.indexOf('your_username') !== -1) {
@@ -195,7 +269,7 @@ var getConflictData = function() {
   }
 
   if (CONFLICT_DATA_MODE !== 'synthetic_demo') {
-    throw new Error("CONFLICT_DATA_MODE must be 'asset' or 'synthetic_demo'.");
+    throw new Error("CONFLICT_DATA_MODE must be 'asset', 'none', or 'synthetic_demo'.");
   }
 
   // These points are intentionally synthetic and exist only to demonstrate
@@ -214,6 +288,27 @@ var getConflictData = function() {
 
 var conflictEvents = getConflictData();
 print('Conflict events in analysis window:', conflictEvents.size());
+
+// Optional cattle-observation support. This is a separate observation layer,
+// not direct cattle tracking and not an EWI feature until it is validated.
+var cattleObservationSignal = ee.Image(0)
+  .clip(region)
+  .rename('cattle_observation_signal');
+if (CATTLE_OBSERVATIONS_MODE === 'asset') {
+  if (CATTLE_OBSERVATIONS_ASSET_ID.indexOf('your_username') !== -1) {
+    throw new Error('Set CATTLE_OBSERVATIONS_ASSET_ID to an approved observation asset.');
+  }
+  var cattleObservations = ee.FeatureCollection(CATTLE_OBSERVATIONS_ASSET_ID)
+    .filterBounds(region)
+    .filter(ee.Filter.gte('date', start.millis()))
+    .filter(ee.Filter.lte('date', end.millis()));
+  print('Cattle observations in analysis window:', cattleObservations.size());
+  cattleObservationSignal = cattleObservations.reduceToImage({
+    properties: ['weight'],
+    reducer: ee.Reducer.max()
+  }).unmask(0).clip(region).clamp(0, 1)
+    .rename('cattle_observation_signal');
+}
 
 // ============================================================================
 // === EXISTING DERIVED INDICATORS ===
@@ -234,6 +329,37 @@ var distToWater = reliableWaterMask
 var waterProximity = ee.Image(1)
   .divide(distToWater.add(1))
   .pow(2);
+
+// Landsat dynamic water proxy: MNDWI is more resistant to built-up land, while
+// NDWI provides a second optical signal. Empty windows use a zero-valued
+// fallback and remain visible through the collection diagnostics above.
+var landsatFallback = ee.Image.constant([0, 0, 0, 0, 0, 0])
+  .rename(['SR_B2', 'SR_B3', 'SR_B4', 'SR_B5', 'SR_B6', 'SR_B7']);
+var landsatCompositeOrFallback = function(collection) {
+  return ee.Image(ee.Algorithms.If(
+    collection.size().gt(0),
+    collection.median(),
+    landsatFallback
+  ));
+};
+var landsatCurrent = landsatCompositeOrFallback(landsatCurrentCollection);
+var landsatPrevious = landsatCompositeOrFallback(landsatPreviousCollection);
+var landsatCurrentNdwi = landsatCurrent
+  .normalizedDifference(['SR_B3', 'SR_B5']).unmask(0);
+var landsatCurrentMndwi = landsatCurrent
+  .normalizedDifference(['SR_B3', 'SR_B6']).unmask(0);
+var landsatPreviousNdwi = landsatPrevious
+  .normalizedDifference(['SR_B3', 'SR_B5']).unmask(0);
+var landsatPreviousMndwi = landsatPrevious
+  .normalizedDifference(['SR_B3', 'SR_B6']).unmask(0);
+var landsatWaterCurrent = landsatCurrentMndwi.gt(LANDSAT_WATER_MNDWI_THRESHOLD)
+  .or(landsatCurrentNdwi.gt(LANDSAT_WATER_NDWI_THRESHOLD))
+  .rename('landsat_water_current');
+var landsatWaterPrevious = landsatPreviousMndwi.gt(LANDSAT_WATER_MNDWI_THRESHOLD)
+  .or(landsatPreviousNdwi.gt(LANDSAT_WATER_NDWI_THRESHOLD))
+  .rename('landsat_water_previous');
+var landsatWaterChange = landsatWaterCurrent.subtract(landsatWaterPrevious)
+  .rename('landsat_water_change_30d');
 
 // --- B. RAINFALL INDICATORS ---
 var start30 = end.advance(-30, 'day');
@@ -288,8 +414,9 @@ var slopeScore = ee.Image(1)
 var popDensity = population.divide(100).clamp(0, 20).unmask(0);
 
 // --- G. COMPOSITE INDICATORS ---
-var waterScore = waterProximity.multiply(0.6)
-  .add(s1Water.multiply(0.3))
+var waterScore = waterProximity.multiply(0.5)
+  .add(s1Water.multiply(0.2))
+  .add(landsatWaterCurrent.multiply(0.2))
   .add(rain30Norm.multiply(0.1))
   .clamp(0, 1);
 
@@ -349,25 +476,34 @@ var createConflictProximityLayer = function(events, bufferKm, timeDecayRate) {
   return conflictProximity;
 };
 
-// Create conflict proximity score
-var conflictProximity = createConflictProximityLayer(
-  conflictEvents,
-  CONFLICT_BUFFER_KM,
-  CONFLICT_TIME_DECAY_RATE
-).rename('conflict_proximity');
+// Create conflict context scores. In aggregate-only baseline mode, keep these
+// as explicit zero images so the script can run without inventing event
+// coordinates or relying on an empty FeatureCollection rasterization.
+var conflictProximity;
+var conflictFrequency;
+if (CONFLICT_DATA_MODE === 'none') {
+  conflictProximity = ee.Image.constant(0).clip(region).rename('conflict_proximity');
+  conflictFrequency = ee.Image.constant(0).clip(region).rename('conflict_frequency');
+} else {
+  conflictProximity = createConflictProximityLayer(
+    conflictEvents,
+    CONFLICT_BUFFER_KM,
+    CONFLICT_TIME_DECAY_RATE
+  ).rename('conflict_proximity');
 
-// Normalize to 0-1
-conflictProximity = conflictProximity.unitScale(0, 1).clamp(0, 1);
+  // Normalize to 0-1
+  conflictProximity = conflictProximity.unitScale(0, 1).clamp(0, 1);
 
-// Calculate conflict frequency (event count; spatial meaning depends on export scale)
-var conflictFrequency = conflictEvents.reduceToImage({
-  properties: ['fatalities'],
-  reducer: ee.Reducer.count()
-}).unmask(0).clip(region);
+  // Calculate conflict frequency (event count; spatial meaning depends on export scale)
+  conflictFrequency = conflictEvents.reduceToImage({
+    properties: ['fatalities'],
+    reducer: ee.Reducer.count()
+  }).unmask(0).clip(region);
 
-conflictFrequency = conflictFrequency.unitScale(0, CONFLICT_FREQUENCY_CAP)
-  .clamp(0, 1)
-  .rename('conflict_frequency');
+  conflictFrequency = conflictFrequency.unitScale(0, CONFLICT_FREQUENCY_CAP)
+    .clamp(0, 1)
+    .rename('conflict_frequency');
+}
 
 // Ethnic territory and identity data are intentionally not modeled. Adding a
 // uniform or inferred ethnic-risk surface would create false precision and
@@ -549,6 +685,18 @@ Map.addLayer(forageScore.selfMask(),
   {min: 0, max: 1, palette: ['brown', 'yellow', 'lightgreen', 'darkgreen']},
   '11. Forage Quality', false);
 
+Map.addLayer(landsatWaterCurrent.selfMask(),
+  {palette: ['00aaff']},
+  '12. Landsat Dynamic Water (current 30d)', false);
+
+Map.addLayer(landsatWaterChange,
+  {min: -1, max: 1, palette: ['red', 'white', 'blue']},
+  '13. Landsat Water Change (30d)', false);
+
+Map.addLayer(cattleObservationSignal.selfMask(),
+  {min: 0, max: 1, palette: ['yellow', 'orange', 'red']},
+  '14. Cattle Observations (optional; not in EWI)', false);
+
 // ============================================================================
 // === NEW: ENHANCED STATISTICS (FIXED) ===
 // ============================================================================
@@ -682,6 +830,13 @@ var metadata = ee.Dictionary({
     resource_stress: EWI_RESOURCE_STRESS_WEIGHT,
     access_constraints: EWI_ACCESS_CONSTRAINTS_WEIGHT
   },
+  dynamic_water: {
+    landsat_cloud_cover_max: LANDSAT_CLOUD_COVER_MAX,
+    landsat_water_window_days: LANDSAT_WATER_WINDOW_DAYS,
+    landsat_mndwi_threshold: LANDSAT_WATER_MNDWI_THRESHOLD,
+    landsat_ndwi_threshold: LANDSAT_WATER_NDWI_THRESHOLD
+  },
+  cattle_observations_mode: CATTLE_OBSERVATIONS_MODE,
   statistics: {
     ewi_mean: ewiStats.get('early_warning_index_mean'),
     ewi_max: ewiStats.get('early_warning_index_max'),
@@ -795,7 +950,74 @@ Export.image.toDrive({
   formatOptions: {cloudOptimized: true}
 });
 
-print('7 exports prepared - review each task before starting it.');
+// 8. Dynamic Landsat water signal
+Export.image.toDrive({
+  image: landsatWaterCurrent.byte(),
+  description: 'south_sudan_landsat_water_current',
+  folder: 'GEE_Early_Warning',
+  region: region,
+  scale: EXPORT_SCALE,
+  maxPixels: 1e11,
+  crs: 'EPSG:4326',
+  fileFormat: 'GeoTIFF',
+  formatOptions: {cloudOptimized: true}
+});
+
+// 9. Dynamic Landsat water change signal
+Export.image.toDrive({
+  image: landsatWaterChange.float(),
+  description: 'south_sudan_landsat_water_change_30d',
+  folder: 'GEE_Early_Warning',
+  region: region,
+  scale: EXPORT_SCALE,
+  maxPixels: 1e11,
+  crs: 'EPSG:4326',
+  fileFormat: 'GeoTIFF',
+  formatOptions: {cloudOptimized: true}
+});
+
+// 10. Admin 1 summary for aggregate-data validation
+var admin1SummaryImage = earlyWarningIndex
+  .addBands(cattleConvergence)
+  .addBands(conflictRisk)
+  .addBands(resourceStress)
+  .addBands(accessConstraints)
+  .addBands(landsatWaterCurrent)
+  .addBands(rapidDeterioration)
+  .rename([
+  'early_warning_index_mean',
+  'cattle_convergence_mean',
+  'conflict_risk_mean',
+  'resource_stress_mean',
+  'access_constraints_mean',
+  'landsat_water_current_mean',
+  'rapid_deterioration_fraction'
+]);
+
+var admin1Summary = admin1Boundaries.map(function(unit) {
+  var statistics = admin1SummaryImage.reduceRegion({
+    reducer: ee.Reducer.mean(),
+    geometry: unit.geometry(),
+    scale: ANALYSIS_SCALE,
+    maxPixels: 1e10,
+    bestEffort: true
+  });
+  return unit.set(statistics).set({
+    analysis_date: end.format('YYYY-MM-dd'),
+    admin_unit_id: unit.get('ADM1_CODE'),
+    admin_unit_name: unit.get(ADMIN1_NAME_PROPERTY),
+    admin_level: 'admin1'
+  });
+});
+
+Export.table.toDrive({
+  collection: admin1Summary,
+  description: 'south_sudan_admin1_model_summary',
+  folder: 'GEE_Early_Warning',
+  fileFormat: 'CSV'
+});
+
+print('10 exports prepared - review each task before starting it.');
 
 // ============================================================================
 // === INTERPRETATION GUIDE ===
