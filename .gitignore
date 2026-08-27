@@ -11,6 +11,11 @@ venv/
 .pytest_cache/
 .matplotlib/
 
+# Local credentials and environment configuration
+.env
+.env.*
+!.env.example
+
 # Restricted and generated input data
 data/private/
 data/derived/
@@ -18,6 +23,7 @@ data/derived/
 # ACLED exports may be restricted; keep original workbooks out of Git
 *_aggregated_data_*.xlsx
 number_of_political_violence_events_*.xlsx
+cast_static_*.xlsx
 
 # UCDP raw downloads and codebooks are kept local/private
 ged261-csv.zip

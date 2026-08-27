@@ -185,6 +185,7 @@ south-sudan-cattle-movement-early-warning/
     ├── data_sources.md                # Dataset provenance and access
     ├── data_contracts.md               # Aggregate/news/cattle input schemas
     ├── ucdp_api_access_request.md      # Fill-in template for UCDP access
+    ├── acled_access_followup_email.md  # ACLED use-case and publication draft
     ├── special_events.md               # Calendar hypotheses and evaluation
     ├── deployment.md                  # GEE setup and conflict-asset schema
     ├── ethics.md                      # Responsible-use and governance guidance
