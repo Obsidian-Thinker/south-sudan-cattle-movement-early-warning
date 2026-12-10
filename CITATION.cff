@@ -1,0 +1,17 @@
+# Draft: confirm the author/team list before public release.
+cff-version: 1.2.0
+message: "If you use this AI-assisted research software, cite the project and the original data sources separately."
+type: software
+title: "Environmental Indicators and Conflict Prediction in South Sudan"
+authors:
+  - given-names: "Abyad"
+    family-names: "Zaman"
+version: "2.0.0-draft"
+abstract: "Exploratory retrospective comparison of conflict-history baselines with rainfall and vegetation indicators. Added predictive value is inconclusive under substantial observation uncertainty."
+keywords:
+  - South Sudan
+  - conflict research
+  - remote sensing
+  - reproducibility
+license: MIT
+repository-code: "https://github.com/Obsidian-Thinker/south-sudan-cattle-movement-early-warning"

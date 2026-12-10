@@ -1,0 +1,4 @@
+# Optional report/figure authoring, separate from core study dependencies.
+-r requirements-verification.txt
+reportlab==4.4.9
+pypdf==6.21.4

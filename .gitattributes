@@ -1,0 +1,4 @@
+# Generated visual artifacts are reviewed by rendering and hash checks.
+*.pdf binary
+*.png binary
+*.svg binary

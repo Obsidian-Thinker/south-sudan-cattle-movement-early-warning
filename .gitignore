@@ -38,3 +38,7 @@ OrganizedViolenceCYDataSet26_1.csv
 # Generated validation plots and local run logs
 validation_results.png
 *.log
+
+# Private research runs and local publication builds
+outputs/
+output/

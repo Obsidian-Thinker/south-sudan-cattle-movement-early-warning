@@ -1,0 +1,4 @@
+# Optional raster agreement and scientific figure tools; not required by core CI.
+-r requirements.lock
+rasterio==1.5.2
+matplotlib==3.10.8

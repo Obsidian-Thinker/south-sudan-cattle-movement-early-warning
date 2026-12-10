@@ -1,3 +1,85 @@
+# Cattle v2: Environmental Indicators and Conflict Prediction in South Sudan
+
+Exploratory student working paper, 10 December 2026. Unreleased v2 draft in the existing Cattle repository, prepared with substantive AI assistance. Independent methodological review and owner review remain pending.
+
+## Main finding
+
+Adding rainfall and vegetation did not establish a robust improvement over history and seasonal baselines in the first retrospective test. The study does not independently observe cattle movement or demonstrate an operational warning service.
+
+See [the owner review checklist](<REVIEW BEFORE PUBLISHING.md>) before publishing or making personal authorship claims.
+
+## Start here
+
+- `deliverables/South Sudan Research Summary.pdf`: one-page overview.
+- `deliverables/South Sudan Research Report.pdf`: eight-page report plus references and diagnostic appendix.
+- `deliverables/South Sudan Research Presentation.pdf`: eight slides. `docs/research/presentation_notes.md` contains the speaking cues and citations. The separately delivered Spaces presentation is editable.
+- `docs/research/portfolio_and_qa.md`: portfolio descriptions and presenter questions, for owner review before personal use.
+- `docs/research/literature_review.md`: targeted source matrix, including access limits.
+- `docs/artifacts/state_month_exploratory_comparison.json`: frozen first result.
+- `CHANGELOG.md`: v2 scope and preserved earlier work.
+
+The experiment covers ten South Sudan states and 2013-2025. Only 77 of 240 potential test observations remain usable after weather and label requirements, including 19 positives. Adding weather changes log loss from 0.5380 to 0.5346, with uncertainty spanning zero and slightly worse ranking metrics. The result is inconclusive, and does not establish cattle tracking, causality or operational warning skill.
+
+## Run software checks
+
+Use Python 3.13 and Node.js:
+
+```bash
+python3.13 -m venv .venv
+.venv/bin/python -m pip install -r requirements.lock
+make check
+```
+
+The bundled tests use synthetic fixtures. They establish software behavior, not scientific validity. Checks include the preserved repository and data-contract tests, new study tests and legacy-grid audit tests. The v2 lock file installs the research dependencies; the existing `requirements.txt` retains the legacy validator and plotting environment.
+
+## Retrieve inputs and inspect them
+
+```bash
+.venv/bin/python scripts/fetch_ucdp.py
+.venv/bin/python research_panel.py --report outputs/new_target_feasibility.json
+.venv/bin/python scripts/render_gee_config.py --panel --check
+```
+
+The download uses the official pinned UCDP GED 26.1 bulk release, not its token-requiring API. It caches the country subset privately and prints the immutable target-run path. With the original source bytes, the target run is `d04dc7177cab13618dcda51cbb54d2a5b6b53d5fc6a9fac003ffdbdf516cd73e`. Compare source and target hashes with the frozen artifacts before claiming exact replication.
+
+For environmental data, paste `gee/state_month_panel.js` into the Earth Engine Code Editor using a registered project. Confirm the state-name check, then start the climate, metadata and inventory exports. The first executed climate [source snapshot](https://code.earthengine.google.com/569c4c7613b97dbaca80d92b27a770bc) preserves the calculation. The maintained local script emits full scene IDs; the first inventory used collection-local indices. The inspector accepts either only after checking collection identity and timestamps.
+
+```bash
+.venv/bin/python scripts/inspect_climate_panel.py \
+  --features data/private/exports/RUN_climate_panel.csv \
+  --metadata data/private/exports/RUN_panel_metadata.csv \
+  --inventory data/private/exports/RUN_panel_sources.csv \
+  --output outputs/new_climate_coverage.json
+
+.venv/bin/python evaluate_panel.py \
+  --targets data/private/research-panel/TARGET_RUN/targets.csv \
+  --features data/private/exports/RUN_climate_panel.csv \
+  --metadata data/private/exports/RUN_panel_metadata.csv \
+  --inventory data/private/exports/RUN_panel_sources.csv \
+  --allow-retrospective --output outputs/new_comparison.json
+```
+
+Replace `RUN` and `TARGET_RUN` with the actual returned filenames. Commands never overwrite immutable study runs. Rerun in a fresh checkout to reproduce identical archived inputs rather than deleting an existing run. Provider revisions can change newly exported imagery, so a fresh export is not guaranteed to reproduce the archived result exactly. This bundle intentionally excludes the combined input matrix and per-row predictions. Exact refitting requires those archived inputs; aggregate figures can be regenerated directly from the included result JSON with `scripts/package/make_figures.py` after installing `requirements-verification.txt`.
+
+The 2024-2025 test has now been evaluated. New parameter searches or alternative outcomes against these same years are exploratory, not new independent validation.
+
+## Source rights and exclusions
+
+The completed study uses UCDP, CHIRPS, MODIS and GAUL geography. No ACLED observations or CAST forecasts enter the result. Read `SOURCE RIGHTS.md` and the report references. MIT covers the code only; it does not relicense provider content.
+
+The v2 additions exclude raw event records, private correspondence, credentials, boundary files, source rasters, combined panel and row-level predictions. Earlier tracked CSVs, plots and logs remain in this repository for continuity; they are unverified historical artifacts and are not evidence for the v2 result. No ACLED data or CAST forecast files are added.
+
+## Citation and contribution
+
+Abyad Zaman led the architectural design and research direction. Substantive AI assistance supported planning, implementation, auditing, analysis/interpretation and drafting. This does not imply independent expert review. Software citation metadata is in `CITATION.cff`; any additional contributor credit should be confirmed before a release. Provider citations and source rights remain separate. The included GitHub Actions workflow runs focused synthetic checks; no remote CI success is claimed before it has actually run.
+
+## Preserved earlier demonstration and workflows
+
+The earlier Earth Engine demonstration (`gee/cattle_movement_risk_model.js`), validator, special-event calendar, import scripts, schemas and documentation remain intact. They are separate from the completed v2 comparison. The new environmental diagnostic is `gee/environmental_research_v2.js`; its indices are uncalibrated and do not observe cattle movement. The monthly study uses `gee/state_month_panel.js`.
+
+<details>
+<summary>Earlier README (historical documentation; v2 findings above take precedence)</summary>
+
 # South Sudan Cattle Movement Risk Early Warning Model
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -372,3 +454,5 @@ If you are a humanitarian organization or researcher interested in adapting this
 ---
 
 **Disclaimer**: This model is a research demonstration tool. It is not a fully operational early warning system and has not been validated for operational decision-making. Users must understand the limitations and ethical considerations before using model outputs to inform any interventions. The authors and contributors assume no liability for decisions made based on model outputs.
+
+</details>

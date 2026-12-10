@@ -1,0 +1,12 @@
+{
+  "analysis_id": "ssudan-state-month-comparison-v1",
+  "regularization_C": 1.0,
+  "solver": "lbfgs",
+  "max_iter": 2000,
+  "class_weight": null,
+  "primary_metric": "paired_augmented_minus_history_test_log_loss",
+  "threshold_rule": "maximize_tuning_F1_ties_highest_threshold",
+  "bootstrap_replicates": 2000,
+  "random_seed": 20261210,
+  "note": "Fixed before fitting. Label and weather coverage inspected; test predictive results not yet seen at plan creation. Retrospective exploratory study."
+}

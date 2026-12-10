@@ -5,3 +5,6 @@ scikit-learn>=1.3,<2
 matplotlib>=3.7,<4
 seaborn>=0.13,<1
 
+
+# v2 geospatial research; pandas 3 is supported by the v2 pipeline
+pyproj>=3.7,<4

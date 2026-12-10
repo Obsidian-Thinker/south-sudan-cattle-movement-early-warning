@@ -1,0 +1,339 @@
+{
+  "study_sha256": "c1112394fc41324c522513d1d63dfad16b7ad0e39f9f1c73431797d43e0ed35e",
+  "analysis_plan": {
+    "analysis_id": "ssudan-state-month-comparison-v1",
+    "regularization_C": 1.0,
+    "solver": "lbfgs",
+    "max_iter": 2000,
+    "class_weight": null,
+    "primary_metric": "paired_augmented_minus_history_test_log_loss",
+    "threshold_rule": "maximize_tuning_F1_ties_highest_threshold",
+    "bootstrap_replicates": 2000,
+    "random_seed": 20261210,
+    "note": "Fixed before fitting. Label and weather coverage inspected; test predictive results not yet seen at plan creation. Retrospective exploratory study."
+  },
+  "analysis_sha256": "d3a6f8b6d159d072bfd79849098a299e890a119b925fafdf4373527b51cc5430",
+  "availability": "retrospective",
+  "status": "exploratory_not_operational",
+  "coverage": {
+    "test": {
+      "total": 240,
+      "weather_accepted": 168,
+      "common_known": 77,
+      "positive": 19
+    },
+    "train": {
+      "total": 960,
+      "weather_accepted": 780,
+      "common_known": 576,
+      "positive": 197
+    },
+    "tune": {
+      "total": 360,
+      "weather_accepted": 285,
+      "common_known": 143,
+      "positive": 40
+    }
+  },
+  "training_only_fitted_parameter_sha256": "f5fc8b68b19a638a00783da492f31254a2ed3a29a29e9f91a37e576ce96610f3",
+  "metrics": {
+    "prevalence": {
+      "rows": 77,
+      "positive": 19,
+      "calibration_bins": [
+        {
+          "probability_bin": [
+            0.2,
+            0.4
+          ],
+          "rows": 77,
+          "mean_prediction": 0.3420138888888889,
+          "observed_fraction": 0.24675324675324675
+        }
+      ],
+      "log_loss": 0.580030118607547,
+      "brier": 0.194940671910073,
+      "average_precision": 0.24675324675324675,
+      "roc_auc": 0.5,
+      "threshold": 0.3420138888888889,
+      "alerts": 77,
+      "precision": 0.24675324675324675,
+      "recall": 1.0,
+      "confusion_matrix_tn_fp_fn_tp": [
+        0,
+        58,
+        0,
+        19
+      ]
+    },
+    "history": {
+      "rows": 77,
+      "positive": 19,
+      "calibration_bins": [
+        {
+          "probability_bin": [
+            0.0,
+            0.2
+          ],
+          "rows": 40,
+          "mean_prediction": 0.11695896458228705,
+          "observed_fraction": 0.125
+        },
+        {
+          "probability_bin": [
+            0.2,
+            0.4
+          ],
+          "rows": 28,
+          "mean_prediction": 0.2773958190669882,
+          "observed_fraction": 0.39285714285714285
+        },
+        {
+          "probability_bin": [
+            0.4,
+            0.6
+          ],
+          "rows": 7,
+          "mean_prediction": 0.4914308365323959,
+          "observed_fraction": 0.2857142857142857
+        },
+        {
+          "probability_bin": [
+            0.6,
+            0.8
+          ],
+          "rows": 2,
+          "mean_prediction": 0.7156117780036477,
+          "observed_fraction": 0.5
+        }
+      ],
+      "log_loss": 0.5380184813969412,
+      "brier": 0.17884721658663658,
+      "average_precision": 0.3925566001806593,
+      "roc_auc": 0.6669691470054446,
+      "threshold": 0.16081649152001304,
+      "alerts": 43,
+      "precision": 0.3488372093023256,
+      "recall": 0.7894736842105263,
+      "confusion_matrix_tn_fp_fn_tp": [
+        30,
+        28,
+        4,
+        15
+      ]
+    },
+    "history_weather": {
+      "rows": 77,
+      "positive": 19,
+      "calibration_bins": [
+        {
+          "probability_bin": [
+            0.0,
+            0.2
+          ],
+          "rows": 35,
+          "mean_prediction": 0.11288917104107259,
+          "observed_fraction": 0.11428571428571428
+        },
+        {
+          "probability_bin": [
+            0.2,
+            0.4
+          ],
+          "rows": 30,
+          "mean_prediction": 0.2735470390289433,
+          "observed_fraction": 0.3333333333333333
+        },
+        {
+          "probability_bin": [
+            0.4,
+            0.6
+          ],
+          "rows": 9,
+          "mean_prediction": 0.48460552615062674,
+          "observed_fraction": 0.4444444444444444
+        },
+        {
+          "probability_bin": [
+            0.6,
+            0.8
+          ],
+          "rows": 3,
+          "mean_prediction": 0.7093902023726063,
+          "observed_fraction": 0.3333333333333333
+        }
+      ],
+      "log_loss": 0.5346052096730005,
+      "brier": 0.17739347102064487,
+      "average_precision": 0.38945151124125266,
+      "roc_auc": 0.6642468239564429,
+      "threshold": 0.20542936970715045,
+      "alerts": 41,
+      "precision": 0.34146341463414637,
+      "recall": 0.7368421052631579,
+      "confusion_matrix_tn_fp_fn_tp": [
+        31,
+        27,
+        5,
+        14
+      ]
+    }
+  },
+  "primary_augmented_minus_history_log_loss": -0.0034132717239408494,
+  "negative_difference_favors": "history_weather",
+  "state_cluster_interval": {
+    "clusters": 10,
+    "percentile_95_interval": [
+      -0.01800203508590923,
+      0.01558786731223606
+    ],
+    "interpretation": "Exploratory paired cluster resampling; few/dependent clusters make intervals fragile"
+  },
+  "quarter_block_sensitivity_interval": {
+    "clusters": 8,
+    "percentile_95_interval": [
+      -0.051994609446818996,
+      0.022385704439559114
+    ],
+    "interpretation": "Exploratory paired cluster resampling; few/dependent clusters make intervals fragile"
+  },
+  "by_state_loss_difference": {
+    "Central Equatoria": {
+      "count": 9,
+      "mean": 0.024367950314165943
+    },
+    "Eastern Equatoria": {
+      "count": 15,
+      "mean": -0.029896958481578695
+    },
+    "Jonglei": {
+      "count": 3,
+      "mean": -0.032963774884217756
+    },
+    "Lakes": {
+      "count": 9,
+      "mean": 0.018647581213357592
+    },
+    "Northern Bahr el Ghazal": {
+      "count": 9,
+      "mean": 0.003793334755372171
+    },
+    "Unity": {
+      "count": 3,
+      "mean": -0.013129008842588755
+    },
+    "Upper Nile": {
+      "count": 3,
+      "mean": 0.08235386390034775
+    },
+    "Warrap": {
+      "count": 5,
+      "mean": 0.022542228923899905
+    },
+    "Western Bahr el Ghazal": {
+      "count": 10,
+      "mean": -0.017915204222830862
+    },
+    "Western Equatoria": {
+      "count": 11,
+      "mean": -0.025271789543421897
+    }
+  },
+  "uncertain_label_scenarios_not_ground_truth": {
+    "all_uncertain_assigned_0": {
+      "rows": 168,
+      "assumed_labels": 91,
+      "paired_log_loss_difference": 0.03184878771508378
+    },
+    "all_uncertain_assigned_1": {
+      "rows": 168,
+      "assumed_labels": 91,
+      "paired_log_loss_difference": -0.05765927309336167
+    }
+  },
+  "limitations": [
+    "Few test positives and states; uncertainty estimates are fragile",
+    "Complete-row selection and reporting changes may bias results",
+    "Retrospective releases do not establish historical availability",
+    "No cattle movement, causality or operational utility established",
+    "Other precision definitions and rolling-origin tests remain follow-up work"
+  ],
+  "run_id": "bbe0f03f76609181bbdfe9bfdf46fdc7b327ef1f6a0fc1333f8fdc8e54b53d8b",
+  "input_sha256": {
+    "targets": "b4c20ee5e7b43ca000714906bea291c55bfada84befe276370b914421e5a89ec",
+    "features": "103e00d23e26dd5b17e70c9c179d185cad0a0ee7a3b408281ee795cd277e1082",
+    "metadata": "5a2fd15c24afcaced52af97ac6d0551a453ac224a80ef2daea227bd6749d8d2f",
+    "inventory": "3a84f45da0b685f0d43d14a0066f07a49c09d2a4e05eb36c98c8a13d4d82fcd0"
+  },
+  "export_coverage": {
+    "study_sha256": "c1112394fc41324c522513d1d63dfad16b7ad0e39f9f1c73431797d43e0ed35e",
+    "rows": 1560,
+    "quality_accepted": 1233,
+    "quality_withheld": 327,
+    "by_state": {
+      "Central Equatoria": {
+        "rows": 156,
+        "quality_accepted": 128,
+        "minimum_coverage": 0.3382499138189864
+      },
+      "Eastern Equatoria": {
+        "rows": 156,
+        "quality_accepted": 144,
+        "minimum_coverage": 0.4682946369292736
+      },
+      "Jonglei": {
+        "rows": 156,
+        "quality_accepted": 84,
+        "minimum_coverage": 0.1463451071231278
+      },
+      "Lakes": {
+        "rows": 156,
+        "quality_accepted": 124,
+        "minimum_coverage": 0.2268639356723539
+      },
+      "Northern Bahr el Ghazal": {
+        "rows": 156,
+        "quality_accepted": 150,
+        "minimum_coverage": 0.5968512637268557
+      },
+      "Unity": {
+        "rows": 156,
+        "quality_accepted": 100,
+        "minimum_coverage": 0.0860077746533396
+      },
+      "Upper Nile": {
+        "rows": 156,
+        "quality_accepted": 88,
+        "minimum_coverage": 0.0602688469879726
+      },
+      "Warrap": {
+        "rows": 156,
+        "quality_accepted": 141,
+        "minimum_coverage": 0.540643246071671
+      },
+      "Western Bahr el Ghazal": {
+        "rows": 156,
+        "quality_accepted": 144,
+        "minimum_coverage": 0.6147286025303618
+      },
+      "Western Equatoria": {
+        "rows": 156,
+        "quality_accepted": 130,
+        "minimum_coverage": 0.4215229701068471
+      }
+    },
+    "forecast_metrics": null,
+    "availability": "retrospective",
+    "lineage_limitation": "Dynamic source-scene lineage has not been independently verified",
+    "source_inventory": {
+      "rows": 26509,
+      "windows": 276,
+      "collections": [
+        "MODIS/061/MOD13Q1",
+        "UCSB-CHG/CHIRPS/DAILY"
+      ],
+      "scene_versions_missing": 0,
+      "historical_publication_availability_verified": false
+    }
+  }
+}
