@@ -1,0 +1,74 @@
+{
+  "study_sha256": "c1112394fc41324c522513d1d63dfad16b7ad0e39f9f1c73431797d43e0ed35e",
+  "rows": 1560,
+  "quality_accepted": 1233,
+  "quality_withheld": 327,
+  "by_state": {
+    "Central Equatoria": {
+      "rows": 156,
+      "quality_accepted": 128,
+      "minimum_coverage": 0.3382499138189864
+    },
+    "Eastern Equatoria": {
+      "rows": 156,
+      "quality_accepted": 144,
+      "minimum_coverage": 0.4682946369292736
+    },
+    "Jonglei": {
+      "rows": 156,
+      "quality_accepted": 84,
+      "minimum_coverage": 0.1463451071231278
+    },
+    "Lakes": {
+      "rows": 156,
+      "quality_accepted": 124,
+      "minimum_coverage": 0.2268639356723539
+    },
+    "Northern Bahr el Ghazal": {
+      "rows": 156,
+      "quality_accepted": 150,
+      "minimum_coverage": 0.5968512637268557
+    },
+    "Unity": {
+      "rows": 156,
+      "quality_accepted": 100,
+      "minimum_coverage": 0.0860077746533396
+    },
+    "Upper Nile": {
+      "rows": 156,
+      "quality_accepted": 88,
+      "minimum_coverage": 0.0602688469879726
+    },
+    "Warrap": {
+      "rows": 156,
+      "quality_accepted": 141,
+      "minimum_coverage": 0.540643246071671
+    },
+    "Western Bahr el Ghazal": {
+      "rows": 156,
+      "quality_accepted": 144,
+      "minimum_coverage": 0.6147286025303618
+    },
+    "Western Equatoria": {
+      "rows": 156,
+      "quality_accepted": 130,
+      "minimum_coverage": 0.4215229701068471
+    }
+  },
+  "forecast_metrics": null,
+  "availability": "retrospective",
+  "lineage_limitation": "Selected-scene metadata checked; source pixels/revisions and historical availability not independently archived",
+  "features_sha256": "103e00d23e26dd5b17e70c9c179d185cad0a0ee7a3b408281ee795cd277e1082",
+  "metadata_sha256": "5a2fd15c24afcaced52af97ac6d0551a453ac224a80ef2daea227bd6749d8d2f",
+  "source_inventory": {
+    "rows": 26509,
+    "windows": 276,
+    "collections": [
+      "MODIS/061/MOD13Q1",
+      "UCSB-CHG/CHIRPS/DAILY"
+    ],
+    "scene_versions_missing": 0,
+    "historical_publication_availability_verified": false
+  },
+  "inventory_sha256": "3a84f45da0b685f0d43d14a0066f07a49c09d2a4e05eb36c98c8a13d4d82fcd0"
+}

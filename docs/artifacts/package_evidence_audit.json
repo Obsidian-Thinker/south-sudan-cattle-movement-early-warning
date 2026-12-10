@@ -1,0 +1,187 @@
+{
+  "frozen_run_id": "bbe0f03f76609181bbdfe9bfdf46fdc7b327ef1f6a0fc1333f8fdc8e54b53d8b",
+  "checks": {
+    "target_rebuild_matches_frozen_hash": true,
+    "four_input_hashes_match": true,
+    "all_reported_probability_metrics_match_frozen_predictions": true,
+    "model_refitted": false,
+    "climate_structure_verified": true,
+    "source_windows_verified": true,
+    "evaluation_code_identity_matches": true
+  },
+  "coverage_by_split": {
+    "test": {
+      "total": 240,
+      "weather_withheld": 72,
+      "weather_accepted": 168,
+      "uncertain_among_accepted": 91,
+      "usable": 77,
+      "positive_usable": 19
+    },
+    "train": {
+      "total": 960,
+      "weather_withheld": 180,
+      "weather_accepted": 780,
+      "uncertain_among_accepted": 204,
+      "usable": 576,
+      "positive_usable": 197
+    },
+    "tune": {
+      "total": 360,
+      "weather_withheld": 75,
+      "weather_accepted": 285,
+      "uncertain_among_accepted": 142,
+      "usable": 143,
+      "positive_usable": 40
+    }
+  },
+  "test_by_state": {
+    "Central Equatoria": {
+      "total": 24,
+      "weather_withheld": 6,
+      "weather_accepted": 18,
+      "uncertain_among_accepted": 9,
+      "usable": 9,
+      "positive_usable": 2
+    },
+    "Eastern Equatoria": {
+      "total": 24,
+      "weather_withheld": 3,
+      "weather_accepted": 21,
+      "uncertain_among_accepted": 6,
+      "usable": 15,
+      "positive_usable": 6
+    },
+    "Jonglei": {
+      "total": 24,
+      "weather_withheld": 17,
+      "weather_accepted": 7,
+      "uncertain_among_accepted": 4,
+      "usable": 3,
+      "positive_usable": 2
+    },
+    "Lakes": {
+      "total": 24,
+      "weather_withheld": 6,
+      "weather_accepted": 18,
+      "uncertain_among_accepted": 9,
+      "usable": 9,
+      "positive_usable": 1
+    },
+    "Northern Bahr el Ghazal": {
+      "total": 24,
+      "weather_withheld": 3,
+      "weather_accepted": 21,
+      "uncertain_among_accepted": 12,
+      "usable": 9,
+      "positive_usable": 0
+    },
+    "Unity": {
+      "total": 24,
+      "weather_withheld": 12,
+      "weather_accepted": 12,
+      "uncertain_among_accepted": 9,
+      "usable": 3,
+      "positive_usable": 1
+    },
+    "Upper Nile": {
+      "total": 24,
+      "weather_withheld": 12,
+      "weather_accepted": 12,
+      "uncertain_among_accepted": 9,
+      "usable": 3,
+      "positive_usable": 0
+    },
+    "Warrap": {
+      "total": 24,
+      "weather_withheld": 4,
+      "weather_accepted": 20,
+      "uncertain_among_accepted": 15,
+      "usable": 5,
+      "positive_usable": 1
+    },
+    "Western Bahr el Ghazal": {
+      "total": 24,
+      "weather_withheld": 4,
+      "weather_accepted": 20,
+      "uncertain_among_accepted": 10,
+      "usable": 10,
+      "positive_usable": 1
+    },
+    "Western Equatoria": {
+      "total": 24,
+      "weather_withheld": 5,
+      "weather_accepted": 19,
+      "uncertain_among_accepted": 8,
+      "usable": 11,
+      "positive_usable": 5
+    }
+  },
+  "test_by_calendar_quarter": {
+    "1": {
+      "total": 60,
+      "weather_withheld": 4,
+      "weather_accepted": 56,
+      "uncertain_among_accepted": 48,
+      "usable": 8,
+      "positive_usable": 8
+    },
+    "2": {
+      "total": 60,
+      "weather_withheld": 17,
+      "weather_accepted": 43,
+      "uncertain_among_accepted": 30,
+      "usable": 13,
+      "positive_usable": 2
+    },
+    "3": {
+      "total": 60,
+      "weather_withheld": 18,
+      "weather_accepted": 42,
+      "uncertain_among_accepted": 9,
+      "usable": 33,
+      "positive_usable": 7
+    },
+    "4": {
+      "total": 60,
+      "weather_withheld": 33,
+      "weather_accepted": 27,
+      "uncertain_among_accepted": 4,
+      "usable": 23,
+      "positive_usable": 2
+    }
+  },
+  "record_definition_audit": {
+    "source_records_overlapping_study": 964,
+    "nonexclusive_exclusion_flags": {
+      "date_precision_5": 74,
+      "clarity_2": 231,
+      "geography_precision_over_4": 42,
+      "date_interval_crosses_month": 92
+    },
+    "violence_type_records": {
+      "1": 395,
+      "3": 363,
+      "2": 206
+    }
+  },
+  "source_inventory": {
+    "rows": 26509,
+    "windows": 276,
+    "collections": [
+      "MODIS/061/MOD13Q1",
+      "UCSB-CHG/CHIRPS/DAILY"
+    ],
+    "scene_versions_missing": 0,
+    "historical_publication_availability_verified": false
+  },
+  "scientific_readiness": "Exploratory student research; independent review pending",
+  "remaining_limits": [
+    "where_prec=2 uncertainty radius can cross an administrative boundary; not spatially adjudicated",
+    "GAUL name harmonization does not establish historical territorial equivalence",
+    "Annual NDVI climatology counts valid annual means but has no separate per-year 80 percent area gate",
+    "Historical event and satellite publication availability is not reconstructed",
+    "Country-only event uncertainty propagates conservatively across every state",
+    "Quarter/state resampling does not resolve few-cluster dependence"
+  ]
+}

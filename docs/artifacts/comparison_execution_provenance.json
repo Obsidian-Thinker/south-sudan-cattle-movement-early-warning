@@ -1,0 +1,11 @@
+{
+  "run_id": "bbe0f03f76609181bbdfe9bfdf46fdc7b327ef1f6a0fc1333f8fdc8e54b53d8b",
+  "evaluation_code_sha256": "4c20c019936462956c1bd574afb4a024c3598cfe51986e1221d946fdd896ff5e",
+  "requirements_lock_sha256": "bc0f3948c05a37d6d3afdad2d587097d8c6536b227d47de9080ce27c685ef059",
+  "study_sha256": "c1112394fc41324c522513d1d63dfad16b7ad0e39f9f1c73431797d43e0ed35e",
+  "analysis_sha256": "d3a6f8b6d159d072bfd79849098a299e890a119b925fafdf4373527b51cc5430",
+  "run_identity_recomputed_from_current_code_and_frozen_inputs": true,
+  "local_tests_passed": 36,
+  "clean_environment_tests_passed": 36,
+  "remote_ci_run": false
+}
